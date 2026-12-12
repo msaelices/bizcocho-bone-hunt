@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#ffb3c7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Bizcocho">
+  <title>Bizcocho busca sus huesos</title>
+  <meta name="claude:search" content="Minijuego infantil para tablet: un perrito llamado Bizcocho busca 10 huesos escondidos en una casa con salón, cocina y dormitorio de colores. Se tocan los objetos para tirarlos y descubrir huesos, y en el armario se viste al perrito con sombreros, gafas y ropa. Juego de buscar objetos, colorido y sin textos.">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Pantalla de inicio -->
+  <div id="intro" class="screen">
+    <h1>Bizcocho<br><small>busca sus huesos</small></h1>
+    <div id="introDog" class="bigdog"></div>
+    <button id="play" class="bigbtn" aria-label="Jugar">▶</button>
+  </div>
+
+  <!-- Juego -->
+  <div id="game" hidden>
+    <header id="bar">
+      <div id="bones" aria-label="Huesos encontrados"></div>
+      <nav id="rooms">
+        <button class="room-btn" data-room="salon" style="--c:#ff8fb1" aria-label="Salón">🛋️</button>
+        <button class="room-btn" data-room="cocina" style="--c:#ffd84a" aria-label="Cocina">🍳</button>
+        <button class="room-btn" data-room="cuarto" style="--c:#7cc8ff" aria-label="Dormitorio">🛏️</button>
+        <button class="room-btn" data-room="armario" style="--c:#c99a6b" aria-label="Armario">👚</button>
+      </nav>
+      <div id="tools">
+        <button id="tidy" class="tool" aria-label="Ordenar">🧹</button>
+        <button id="mute" class="tool" aria-label="Sonido">🔊</button>
+      </div>
+    </header>
+
+    <main id="stage"></main>
+
+    <section id="wardrobe" hidden>
+      <div id="wardrobeDog" class="bigdog"></div>
+      <div id="wpanel">
+        <div id="tabs"></div>
+        <div id="items"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Fiesta final -->
+  <div id="win" class="screen" hidden>
+    <h1>¡Bravo!<br><small>10 huesos 🦴</small></h1>
+    <div id="winDog" class="bigdog dance"></div>
+    <button id="again" class="bigbtn" aria-label="Jugar otra vez">🔄</button>
+  </div>
+
+  <script src="dog.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
