@@ -1,0 +1,806 @@
+// Bizcocho busca sus huesos 3D — motor del juego.
+import * as THREE from '../vendor/three.min.js';
+import { RoomEnvironment } from '../vendor/three.min.js';
+import { OBJECTS, FURNITURE, makeBone, mat, mesh, G, wallMat } from './models.js';
+import { tex, emojiTex } from './textures.js';
+import { Dog, WARDROBE, SLOTS } from './dog.js';
+import { sfx, audio, setMuted } from './audio.js';
+import { createCare, DEFAULT_NEEDS } from './care.js';
+import { createMischief } from './mischief.js';
+
+const TOTAL_BONES = 10;
+const SAVE_KEY = 'bizcocho3d-v1';
+const ROOM_W = 10, ROOM_D = 8, ROOM_H = 4.6, GAP = .3, STEP = ROOM_W + GAP;
+const $ = (s) => document.querySelector(s);
+const rand = (a, b) => a + Math.random() * (b - a);
+
+// ---------- Estado guardado ----------
+const DEFAULT_OUTFIT = { hat: 'none', glasses: 'none', neck: 'collar', body: 'none' };
+const state = (() => {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (s && Array.isArray(s.found)) return { found: s.found, outfit: { ...DEFAULT_OUTFIT, ...s.outfit }, muted: !!s.muted, needs: { ...DEFAULT_NEEDS, ...s.needs } };
+  } catch (e) {}
+  return { found: [], outfit: { ...DEFAULT_OUTFIT }, muted: false, needs: { ...DEFAULT_NEEDS } };
+})();
+const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {} };
+setMuted(state.muted);
+
+// ---------- Render ----------
+const holder = $('#scene');
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+let pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+renderer.setPixelRatio(pixelRatio);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = .95;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+holder.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#ffe3ee');
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture;
+scene.environmentIntensity = .4;
+
+const camera = new THREE.PerspectiveCamera(40, 1, .1, 120);
+const hemi = new THREE.HemisphereLight('#fff6ea', '#e6c9ff', 1.1);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight('#fff1dc', 2.4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 30 });
+sun.shadow.bias = -.0004;
+sun.shadow.normalBias = .03;
+scene.add(sun, sun.target);
+
+// ---------- Casa de muñecas ----------
+const ROOMS = [
+  {
+    id: 'salon', color: '#ff8fb1',
+    wall: () => tex.stripesWall('#ffc6d6', '#ffb3c8'), floor: () => tex.wood(),
+    furniture: [
+      ['window', [-2.6, 2.5, -3.95]], ['shelf', [.5, 2.3, -3.72], [2.8]], ['sofa', [2.3, 0, -3.1]],
+      ['rug', [-1.3, 0, .8], [1.7]],
+    ],
+    objs: [
+      { k: 'frame', p: [2.3, 2.2, -3.94], bone: 's1' },
+      { k: 'books', p: [-.5, 2.35, -3.7] },
+      { k: 'vase', p: [.5, 2.35, -3.7], bone: 's2' },
+      { k: 'clock', p: [1.4, 2.35, -3.7] },
+      { k: 'teddy', p: [1.5, .77, -2.95], bone: 's3' },
+      { k: 'yarn', p: [3.1, .77, -2.9] },
+      { k: 'plant', p: [4.3, 0, -1.6] },
+      { k: 'radio', p: [-4.0, 0, -2.4], ry: .4 },
+      { k: 'balloon', p: [-4.2, 0, -3.5] },
+    ],
+  },
+  {
+    id: 'cocina', color: '#ffd84a',
+    wall: () => tex.dotsWall('#fff4a8', '#ffe57a'), floor: () => tex.tiles(),
+    furniture: [
+      ['fridge', [-4.0, 0, -3.3]], ['window', [-1.2, 2.6, -3.95], [1.6, 1.4]],
+      ['table', [-.1, 0, -.4]], ['chair', [-1.75, 0, -.4], [], Math.PI / 2], ['chair', [1.55, 0, -.4], ['#ff9fbf'], -Math.PI / 2],
+      ['counter', [3.0, 0, -3.4]],
+    ],
+    objs: [
+      { k: 'magnet', p: [-3.7, 1.6, -2.78] },
+      { k: 'honey', p: [-4.0, 2.7, -3.3], bone: 'c1' },
+      { k: 'cake', p: [-.7, 1.12, -.5], bone: 'c2' },
+      { k: 'apple', p: [-.05, 1.12, -.25] },
+      { k: 'milk', p: [.45, 1.12, -.75] },
+      { k: 'banana', p: [.85, 1.12, -.3], ry: .5 },
+      { k: 'pan', p: [2.1, 1.3, -3.4], ry: .3 },
+      { k: 'teapot', p: [3.1, 1.3, -3.45] },
+      { k: 'can', p: [4.0, 1.3, -3.4], bone: 'c3' },
+      { k: 'basket', p: [3.6, 0, .4] },
+    ],
+  },
+  {
+    id: 'cuarto', color: '#7cc8ff',
+    wall: () => tex.starsWall('#cdeeff', '#ffffff'), floor: () => tex.carpet(),
+    furniture: [
+      ['bed', [2.3, 0, -2.85]], ['nightstand', [-.2, 0, -3.4]], ['shelf', [-2.9, 2.3, -3.72], [2.4]],
+      ['window', [2.3, 2.9, -3.95], [1.6, 1.2]], ['bulbs', [-2.5, 4.1, -3.85], [4]],
+    ],
+    objs: [
+      { k: 'gift', p: [-3.7, 2.35, -3.7], bone: 'r1' },
+      { k: 'duck', p: [-2.9, 2.35, -3.7], ry: .5 },
+      { k: 'trophy', p: [-2.1, 2.35, -3.7] },
+      { k: 'lamp', p: [-.2, .8, -3.45] },
+      { k: 'cloud', p: [1.15, .98, -2.85] },
+      { k: 'unicorn', p: [2.7, .9, -2.7], ry: -.4, bone: 'r2' },
+      { k: 'openbook', p: [3.5, .9, -2.4], ry: .3 },
+      { k: 'ball', p: [-3.1, 0, .9], bone: 'r3' },
+      { k: 'train', p: [.7, 0, .3], ry: .4 },
+    ],
+  },
+  {
+    id: 'bano', color: '#7fdcc8',
+    wall: () => tex.tiles('#ffffff', '#c9f2e8'), floor: () => tex.tiles('#eafaff', '#a8dff0'),
+    furniture: [
+      ['sink', [-1.6, 0, -3.5]], ['mirror', [-1.6, 2.4, -3.92]], ['towels', [-.1, 2.0, -3.88]],
+      ['window', [.2, 3.3, -3.95], [1.0, .8]], ['bathmat', [2.2, 0, -.9]],
+    ],
+    objs: [
+      { k: 'shampoo', p: [1.0, 1.0, -3.0] },
+      { k: 'shampoo2', p: [1.35, 1.0, -3.0] },
+      { k: 'duck', p: [3.2, 1.0, -1.7], ry: .6 },
+      { k: 'cup', p: [-2.2, 1.12, -3.6] },
+      { k: 'paper', p: [-4.4, 0, -2.4], bone: 's4' },
+    ],
+  },
+  {
+    id: 'armario', color: '#c99a6b',
+    wall: () => tex.heartsWall('#ffe0ef', '#ffc6df'), floor: () => tex.wood('#e8c39a', '#ddb487'),
+    furniture: [
+      ['wardrobe', [0, 0, -3.3]], ['mirror', [-3.6, 2.2, -3.92]], ['mirror', [3.6, 2.2, -3.92]],
+      ['rug', [0, 0, .7], [1.6, '#ffd84a']], ['bulbs', [0, 4.2, -3.85], [7]],
+    ],
+    objs: [
+      { k: 'plant', p: [-4.3, 0, -3.3] },
+      { k: 'balloon', p: [4.3, 0, -3.3] },
+    ],
+  },
+];
+const roomIndex = Object.fromEntries(ROOMS.map((r, i) => [r.id, i]));
+const cxOf = (i) => i * STEP;
+
+function addFurniture(room, i) {
+  const cx = cxOf(i);
+  const floorMat = new THREE.MeshStandardMaterial({ map: room.floor(), roughness: .75 });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W + GAP, ROOM_D), floorMat);
+  floor.rotation.x = -Math.PI / 2; floor.position.set(cx, 0, 0); floor.receiveShadow = true;
+  scene.add(floor);
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W + GAP, ROOM_H), wallMat(room.wall()));
+  wall.position.set(cx, ROOM_H / 2, -ROOM_D / 2); wall.receiveShadow = true;
+  scene.add(wall);
+  const trim = mat('#ffffff', { roughness: .4 });
+  scene.add(mesh(G.box(ROOM_W + GAP, .22, .12, .03), trim, cx, .11, -ROOM_D / 2 + .06));
+  scene.add(mesh(G.box(ROOM_W + GAP, .14, .14, .03), trim, cx, ROOM_H - .07, -ROOM_D / 2 + .07));
+  for (const [name, p, args = [], ry = 0] of room.furniture) {
+    const f = FURNITURE[name](...args);
+    f.position.set(cx + p[0], p[1], p[2]);
+    f.rotation.y = ry;
+    f.traverse(o => { if (o.isMesh) { o.receiveShadow = true; if (o.castShadow === undefined) o.castShadow = true; } });
+    scene.add(f);
+  }
+}
+
+function buildHouse() {
+  ROOMS.forEach(addFurniture);
+  const total = STEP * ROOMS.length;
+  const left = -ROOM_W / 2 - GAP / 2, right = left + total;
+  // base de la casa
+  const base = mesh(G.box(total + .8, .5, ROOM_D + .6, .1), mat('#ffffff', { roughness: .5 }), left + total / 2, -.27, .15);
+  base.castShadow = false;
+  scene.add(base);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(80, 48), new THREE.MeshStandardMaterial({ color: '#ffd6e6', roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -.5; ground.receiveShadow = true;
+  scene.add(ground);
+  // paredes laterales y tabiques con puerta (solo la mitad del fondo, para que se vea todo)
+  const wallSide = mat('#fff4e0', { roughness: .8 });
+  scene.add(mesh(G.box(.3, ROOM_H, ROOM_D, .05), wallSide, left - .15, ROOM_H / 2, 0));
+  scene.add(mesh(G.box(.3, ROOM_H, ROOM_D, .05), wallSide, right + .15, ROOM_H / 2, 0));
+  for (let i = 0; i < ROOMS.length - 1; i++) {
+    const x = cxOf(i) + STEP / 2;
+    scene.add(mesh(G.box(.3, ROOM_H, 4.4, .05), wallSide, x, ROOM_H / 2, -ROOM_D / 2 + 2.2));
+  }
+}
+buildHouse();
+
+// ---------- Objetos que se pueden tirar ----------
+const things = [];
+const box3 = new THREE.Box3(), v3 = new THREE.Vector3(), q = new THREE.Quaternion(), e3 = new THREE.Euler();
+
+function spawnThings() {
+  ROOMS.forEach((room, ri) => {
+    room.objs.forEach(def => {
+      const g = OBJECTS[def.k]();
+      g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      g.position.set(cxOf(ri) + def.p[0], def.p[1], def.p[2]);
+      g.rotation.y = def.ry || 0;
+      scene.add(g);
+      g.updateMatrixWorld(true);
+      box3.setFromObject(g);
+      const center = box3.getCenter(new THREE.Vector3());
+      const size = box3.getSize(new THREE.Vector3());
+      things.push({
+        g, def, room: ri,
+        home: { pos: g.position.clone(), quat: g.quaternion.clone() },
+        centerOff: center.sub(g.position),
+        radius: Math.max(.42, Math.max(size.x, size.y, size.z) * .62),
+        state: 'rest', vel: new THREE.Vector3(), ang: new THREE.Vector3(), t: 0, wiggle: 0, hits: 0,
+      });
+    });
+  });
+}
+spawnThings();
+
+function thingCenter(t, out) { return out.copy(t.centerOff).applyQuaternion(q.copy(t.g.quaternion).multiply(t.home.quat.clone().invert())).add(t.g.position); }
+
+function knock(t) {
+  if (t.def.k === 'balloon' && t.state === 'rest') {
+    t.state = 'float'; t.t = 0;
+    t.vel.set(rand(-.3, .3), 1.4, .6);
+    sfx.boing();
+    return;
+  }
+  if (t.state === 'gone' || t.state === 'float') return;
+  const first = t.state === 'rest';
+  t.state = 'fly'; t.t = 0; t.wiggle = 0;
+  if (first) {
+    t.vel.set(rand(-1.3, 1.3), rand(2.6, 3.8), rand(1.8, 3.0));
+    if (t.def.p[2] < -3.85) t.vel.set(rand(-.6, .6), 1.2, 2.2); // cuadro de la pared
+    sfx.whoosh();
+  } else {
+    t.vel.set(rand(-1.5, 1.5), rand(3, 4), rand(-.5, 1.5));
+    sfx.boing();
+  }
+  t.ang.set(rand(-7, 7), rand(-5, 5), rand(-7, 7));
+  t.impacts = 0;
+  if (first && t.def.bone && !state.found.includes(t.def.bone)) revealBone(t);
+}
+
+function stepThing(t, dt) {
+  if (t.state === 'float') {
+    t.t += dt;
+    t.g.position.addScaledVector(t.vel, dt);
+    t.g.rotation.z = Math.sin(t.t * 5) * .15;
+    if (t.t > 1.3) {
+      thingCenter(t, v3); burst(v3, 22, ['#ff3d6e', '#ffd23f', '#ffffff']);
+      sfx.balloon();
+      t.g.visible = false; t.state = 'gone';
+    }
+    return;
+  }
+  if (t.state === 'rest' && t.wiggle > 0) {
+    t.wiggle -= dt;
+    e3.set(0, 0, Math.sin(t.wiggle * 22) * .18 * Math.min(1, t.wiggle));
+    t.g.quaternion.copy(t.home.quat).multiply(q.setFromEuler(e3));
+    t.g.position.y = t.home.pos.y + Math.abs(Math.sin(t.wiggle * 11)) * .06;
+    if (t.wiggle <= 0) { t.g.quaternion.copy(t.home.quat); t.g.position.copy(t.home.pos); }
+    return;
+  }
+  if (t.state !== 'fly') return;
+  t.t += dt;
+  t.vel.y -= 14 * dt;
+  t.g.position.addScaledVector(t.vel, dt);
+  const a = t.ang.length();
+  if (a > 1e-4) { q.setFromAxisAngle(v3.copy(t.ang).divideScalar(a), a * dt); t.g.quaternion.premultiply(q); }
+  t.g.updateMatrixWorld(true);
+  box3.setFromObject(t.g);
+  // suelo
+  if (box3.min.y < 0) {
+    t.g.position.y -= box3.min.y;
+    if (t.vel.y < 0) {
+      const impact = -t.vel.y;
+      if (impact > 1.2) { sfx.crash(Math.min(1, impact / 6)); if (t.impacts++ === 0) puff(t.g.position); }
+      else if (impact > .5) sfx.tap(.6);
+      t.vel.y = impact * .38;
+      t.vel.x *= .62; t.vel.z *= .62;
+      t.ang.multiplyScalar(.5);
+    }
+  }
+  // paredes de la habitación
+  const cx = cxOf(t.room), lim = ROOM_W / 2 - .2;
+  if (box3.min.x < cx - lim) { t.g.position.x += cx - lim - box3.min.x; t.vel.x = Math.abs(t.vel.x) * .5; }
+  if (box3.max.x > cx + lim) { t.g.position.x -= box3.max.x - (cx + lim); t.vel.x = -Math.abs(t.vel.x) * .5; }
+  if (box3.min.z < -ROOM_D / 2 + .15) { t.g.position.z += -ROOM_D / 2 + .15 - box3.min.z; t.vel.z = Math.abs(t.vel.z) * .5; }
+  if (box3.max.z > ROOM_D / 2 - .3) { t.g.position.z -= box3.max.z - (ROOM_D / 2 - .3); t.vel.z = -Math.abs(t.vel.z) * .5; }
+  const onFloor = box3.min.y < .02;
+  if ((onFloor && t.vel.lengthSq() < .08) || t.t > 5) {
+    t.state = 'down'; t.vel.set(0, 0, 0); t.ang.set(0, 0, 0);
+  } else if (onFloor) {
+    t.ang.multiplyScalar(1 - Math.min(1, dt * 3));
+  }
+}
+
+function tidy(ri) {
+  things.filter(t => t.room === ri).forEach(t => {
+    if (t.state !== 'rest' || !t.g.visible) {
+      thingCenter(t, v3); if (t.g.visible) burst(v3, 6, ['#ffffff']);
+      t.g.position.copy(t.home.pos); t.g.quaternion.copy(t.home.quat); t.g.visible = true;
+      t.state = 'rest'; t.vel.set(0, 0, 0); t.ang.set(0, 0, 0);
+      thingCenter(t, v3); burst(v3, 8, ['#ffffff', '#fff59d']);
+    }
+  });
+}
+
+// ---------- Huesos ----------
+const bones = [];
+const glowTex = tex.glow();
+function revealBone(t) {
+  if (bones.some(b => b.id === t.def.bone)) return;
+  const g = makeBone();
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  glow.scale.set(1.5, 1.5, 1);
+  const holder = new THREE.Group();
+  holder.add(glow, g);
+  const base = t.home.pos.clone();
+  thingCenter({ ...t, g: { position: t.home.pos, quaternion: t.home.quat } }, v3);
+  holder.position.set(v3.x, Math.max(base.y + .35, .45), Math.max(base.z, -3.5) + .15);
+  holder.scale.setScalar(.001);
+  scene.add(holder);
+  const b = { id: t.def.bone, room: t.room, holder, bone: g, glow, t: 0, baseY: holder.position.y };
+  bones.push(b);
+  setTimeout(() => { sfx.pop(); burst(holder.position, 16); }, 200);
+}
+function stepBones(dt) {
+  bones.forEach(b => {
+    b.t += dt;
+    const s = b.t < .5 ? elasticOut(Math.min(1, b.t / .5)) : 1;
+    b.holder.scale.setScalar(Math.max(.001, s));
+    b.bone.rotation.y += dt * 2;
+    b.bone.rotation.z = Math.sin(b.t * 3) * .2;
+    b.holder.position.y = b.baseY + Math.sin(b.t * 3) * .08;
+    b.glow.material.opacity = .65 + Math.sin(b.t * 5) * .3;
+  });
+}
+const elasticOut = (x) => x === 1 ? 1 : 2 ** (-10 * x) * Math.sin((x * 10 - .75) * (2 * Math.PI) / 3) + 1;
+
+function collectBone(b) {
+  bones.splice(bones.indexOf(b), 1);
+  if (!state.found.includes(b.id)) state.found.push(b.id);
+  save();
+  sfx.found();
+  dog.happy(2);
+  walkDogNear(b.holder.position, .9, 5);
+  burst(b.holder.position, 24);
+  // el hueso vuela al marcador de arriba
+  const p = b.holder.position.clone().project(camera);
+  const rect = renderer.domElement.getBoundingClientRect();
+  const sx = rect.left + (p.x + 1) / 2 * rect.width, sy = rect.top + (1 - p.y) / 2 * rect.height;
+  scene.remove(b.holder);
+  const idx = state.found.length - 1;
+  const slot = document.querySelectorAll('#bones .slot')[idx];
+  const fly = document.createElement('div');
+  fly.className = 'flybone'; fly.innerHTML = BONE_SVG;
+  const w = 90;
+  Object.assign(fly.style, { left: sx - w / 2 + 'px', top: sy - w / 4 + 'px', width: w + 'px', height: w / 2 + 'px' });
+  document.body.appendChild(fly);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const to = slot.getBoundingClientRect();
+    Object.assign(fly.style, { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px' });
+  }));
+  setTimeout(() => {
+    fly.remove(); renderBones(); sfx.pop();
+    if (state.found.length >= TOTAL_BONES) setTimeout(win, 700);
+  }, 850);
+}
+
+// ---------- Partículas ----------
+const sparkTex = tex.sparkle();
+const particles = [];
+function burst(pos, n = 14, colors = ['#fff59d', '#ffffff', '#ffd23f', '#ff9ec3']) {
+  for (let i = 0; i < n; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, color: colors[i % colors.length], blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    s.position.copy(pos);
+    const sz = rand(.15, .32); s.scale.set(sz, sz, 1);
+    const a = rand(0, Math.PI * 2), up = rand(.5, 3.2);
+    particles.push({ s, v: new THREE.Vector3(Math.cos(a) * rand(.8, 2.4), up, Math.sin(a) * rand(.8, 2.4)), life: rand(.6, 1.1), max: 1, g: 4 });
+    scene.add(s);
+  }
+}
+const puffTex = tex.puff();
+function puff(pos) {
+  for (let i = 0; i < 8; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: '#ffffff', depthWrite: false, transparent: true, opacity: .7 }));
+    s.position.set(pos.x, .1, pos.z);
+    s.scale.set(.4, .4, 1);
+    const a = i / 8 * Math.PI * 2;
+    particles.push({ s, v: new THREE.Vector3(Math.cos(a) * 1.2, .3, Math.sin(a) * 1.2), life: .6, max: .6, g: 0, grow: 1.5 });
+    scene.add(s);
+  }
+}
+const heartTex = emojiTex('💗');
+function hearts(pos) {
+  for (let i = 0; i < 4; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTex, depthWrite: false, transparent: true }));
+    s.position.set(pos.x + rand(-.4, .4), pos.y + rand(0, .3), pos.z + rand(-.2, .2));
+    s.scale.set(.4, .4, 1);
+    particles.push({ s, v: new THREE.Vector3(rand(-.3, .3), rand(1.2, 1.8), 0), life: 1.3 + i * .1, max: 1.3, g: -.3 });
+    scene.add(s);
+  }
+}
+function stepParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt;
+    p.v.y -= p.g * dt;
+    p.s.position.addScaledVector(p.v, dt);
+    if (p.grow) p.s.scale.multiplyScalar(1 + p.grow * dt);
+    p.s.material.opacity = Math.max(0, Math.min(1, p.life / p.max * 1.4));
+    if (p.life <= 0) { scene.remove(p.s); p.s.material.dispose(); particles.splice(i, 1); }
+  }
+}
+
+// Confeti 3D para la fiesta final
+let confetti = null;
+function startConfetti() {
+  if (confetti) scene.remove(confetti.mesh);
+  const n = 260;
+  const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(.12, .2), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .5 }), n);
+  const cols = ['#ff5fa2', '#ffd23f', '#66d17a', '#3d8bfd', '#9b5de5', '#ff9f43'].map(c => new THREE.Color(c));
+  const data = [];
+  const c = camTarget;
+  for (let i = 0; i < n; i++) {
+    m.setColorAt(i, cols[i % cols.length]);
+    data.push({ p: new THREE.Vector3(c.x + rand(-6, 6), rand(4, 9), c.z + rand(-3, 4)), r: new THREE.Euler(rand(0, 6), rand(0, 6), rand(0, 6)), s: rand(1, 2.2), w: rand(2, 6) });
+  }
+  scene.add(m);
+  confetti = { mesh: m, data, t: 0 };
+}
+const dummy = new THREE.Object3D();
+function stepConfetti(dt) {
+  if (!confetti) return;
+  confetti.t += dt;
+  confetti.data.forEach((d, i) => {
+    d.p.y -= d.s * dt;
+    d.p.x += Math.sin(confetti.t * 2 + i) * dt * .4;
+    d.r.x += d.w * dt; d.r.y += d.w * .7 * dt;
+    if (d.p.y < 0 && confetti.t < 6) d.p.y += 8;
+    dummy.position.copy(d.p); dummy.rotation.copy(d.r); dummy.updateMatrix();
+    confetti.mesh.setMatrixAt(i, dummy.matrix);
+  });
+  confetti.mesh.instanceMatrix.needsUpdate = true;
+  if (confetti.t > 10) { scene.remove(confetti.mesh); confetti = null; }
+}
+
+// ---------- Perrito ----------
+const dog = new Dog();
+dog.wear(state.outfit);
+dog.root.traverse(o => { if (o.isMesh && o.material && !o.material.transparent) o.castShadow = true; });
+dog.root.position.set(-1.5, 0, 1.2);
+scene.add(dog.root);
+
+function clampToRoom(p, ri) {
+  const cx = cxOf(ri);
+  p.x = Math.max(cx - ROOM_W / 2 + .8, Math.min(cx + ROOM_W / 2 - .8, p.x));
+  p.z = Math.max(-2.2, Math.min(ROOM_D / 2 - .7, p.z));
+  p.y = 0;
+  return p;
+}
+function dogRoom() { return Math.round(dog.root.position.x / STEP); }
+function walkDog(target, speed = 3.2, onArrive = null) {
+  const ri = current;
+  clampToRoom(target, ri);
+  const pts = [];
+  if (dogRoom() !== ri) {
+    // cruza por la parte de delante, por donde están las puertas
+    const z = 1.8;
+    pts.push(new THREE.Vector3(dog.root.position.x, 0, Math.max(z, dog.root.position.z)));
+    pts.push(new THREE.Vector3(target.x, 0, Math.max(z, target.z)));
+    const dist = Math.abs(target.x - dog.root.position.x);
+    speed = Math.max(speed, dist / 1.6);
+  } else if (dog.root.position.z < .8 && target.z < .8 && Math.abs(target.x - dog.root.position.x) > 3) {
+    pts.push(new THREE.Vector3(dog.root.position.x, 0, 1));
+    pts.push(new THREE.Vector3(target.x, 0, 1));
+  }
+  pts.push(target);
+  dog.goTo(pts, speed, onArrive);
+}
+function walkDogNear(p, off = .9, speed = 4.2) {
+  const t = new THREE.Vector3(p.x, 0, p.z + off);
+  if (t.x > dog.root.position.x) t.x -= .6; else t.x += .6;
+  walkDog(t, speed);
+}
+function petDog() {
+  sfx.bark(); dog.happy(1.6);
+  hearts(v3.copy(dog.root.position).add(new THREE.Vector3(0, 2, 0)));
+}
+
+// ---------- Cámara ----------
+let current = 0;
+let mode = 'intro'; // intro | room | wardrobe | win
+const camPos = new THREE.Vector3(), camTarget = new THREE.Vector3();
+const wantPos = new THREE.Vector3(), wantTarget = new THREE.Vector3();
+function viewport() { const r = holder.getBoundingClientRect(); return { w: r.width || 1, h: r.height || 1 }; }
+function computeView() {
+  const { w, h } = viewport();
+  const aspect = w / h;
+  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  if (mode === 'room') {
+    const cx = cxOf(current);
+    const dH = 3.1 / tanV, dW = 5.2 / (tanV * aspect);
+    const d = Math.max(dH, dW) * 1.12;
+    wantTarget.set(cx, 1.15, -.2);
+    const dir = new THREE.Vector3(0, .62, 1).normalize();
+    wantPos.copy(wantTarget).addScaledVector(dir, d);
+  } else {
+    // primer plano del perrito (intro, armario, fiesta)
+    const p = dog.root.position;
+    const portrait = aspect < 1;
+    const d = portrait ? 5.2 / Math.max(.6, aspect) * .75 : 4.6;
+    wantTarget.set(p.x + (mode === 'wardrobe' && !portrait ? 1.15 : 0), 1.05 - (portrait && mode === 'wardrobe' ? .7 : 0), p.z);
+    const dir = new THREE.Vector3(0, .32, 1).normalize();
+    wantPos.copy(wantTarget).addScaledVector(dir, d);
+  }
+}
+function snapCamera() { computeView(); camPos.copy(wantPos); camTarget.copy(wantTarget); }
+
+// ---------- UI ----------
+const BONE_SVG = `<svg viewBox="0 0 100 50" xmlns="http://www.w3.org/2000/svg">
+  <path d="M22 14 C14 0 -4 6 4 20 C-4 32 12 44 22 34 L78 34 C88 44 104 32 96 20 C104 6 86 0 78 14 Z"
+    fill="#fffaf0" stroke="#d9c7a3" stroke-width="4" stroke-linejoin="round"/></svg>`;
+function renderBones() {
+  const box = $('#bones');
+  if (!box.children.length) for (let i = 0; i < TOTAL_BONES; i++) {
+    const s = document.createElement('div'); s.className = 'slot'; s.innerHTML = BONE_SVG; box.appendChild(s);
+  }
+  [...box.children].forEach((s, i) => s.classList.toggle('got', i < state.found.length));
+}
+
+function showRoom(id) {
+  const ri = roomIndex[id];
+  const changed = ri !== current || mode !== 'room' && mode !== 'wardrobe';
+  if (care) care.onRoomChange(ri);
+  current = ri;
+  mode = id === 'armario' ? 'wardrobe' : 'room';
+  document.querySelectorAll('.room-btn').forEach(b => b.classList.toggle('active', b.dataset.room === id));
+  $('#wpanel').hidden = mode !== 'wardrobe';
+  $('#tidy').hidden = mode === 'wardrobe';
+  $('#ball').hidden = mode === 'wardrobe';
+  if (mode === 'wardrobe') {
+    renderWardrobe();
+    walkDog(new THREE.Vector3(cxOf(ri), 0, .7), 4);
+  } else if (changed && dogRoom() !== ri) {
+    walkDog(new THREE.Vector3(cxOf(ri) - 1.5, 0, 1.2), 4);
+  }
+  sfx.whoosh();
+  resetIdle();
+}
+
+let wardrobeTab = 'hat';
+function renderWardrobe() {
+  const tabs = $('#tabs');
+  tabs.innerHTML = '';
+  SLOTS.forEach(slot => {
+    const b = document.createElement('button');
+    b.textContent = WARDROBE[slot].icon;
+    b.classList.toggle('active', slot === wardrobeTab);
+    b.addEventListener('pointerdown', () => { wardrobeTab = slot; sfx.step(); renderWardrobe(); });
+    tabs.appendChild(b);
+  });
+  const dice = document.createElement('button');
+  dice.textContent = '🎲';
+  dice.addEventListener('pointerdown', () => {
+    SLOTS.forEach(slot => { const it = WARDROBE[slot].items; state.outfit[slot] = it[Math.floor(Math.random() * it.length)].id; });
+    dressed();
+  });
+  tabs.appendChild(dice);
+  const items = $('#items');
+  items.innerHTML = '';
+  WARDROBE[wardrobeTab].items.forEach(it => {
+    const b = document.createElement('button');
+    b.textContent = it.icon;
+    b.classList.toggle('on', state.outfit[wardrobeTab] === it.id);
+    b.addEventListener('pointerdown', () => { state.outfit[wardrobeTab] = it.id; dressed(it.id !== 'none'); });
+    items.appendChild(b);
+  });
+}
+function dressed(bark = true) {
+  save(); dog.wear(state.outfit); renderWardrobe();
+  sfx.pop(); if (bark) setTimeout(sfx.bark, 160);
+  dog.happy(1.2);
+  burst(v3.copy(dog.root.position).add(new THREE.Vector3(0, 1.3, .3)), 18);
+}
+
+// Pistas si pasa un rato sin encontrar nada
+let idleT = 0, wanderT = 0;
+function resetIdle() { idleT = 0; wanderT = 0; }
+function hint() {
+  if (state.found.length >= TOTAL_BONES) return;
+  if (mode === 'room') {
+    const vis = bones.find(b => b.room === current);
+    if (vis) { burst(vis.holder.position, 10); return; }
+    const hidden = things.filter(t => t.room === current && t.state === 'rest' && t.def.bone && !state.found.includes(t.def.bone));
+    if (hidden.length) {
+      const t = hidden[Math.floor(Math.random() * hidden.length)];
+      t.wiggle = 1.6; sfx.step();
+      thingCenter(t, v3); burst(v3, 6);
+      return;
+    }
+  }
+  const next = ROOMS.findIndex(r => r.objs.some(o => o.bone && !state.found.includes(o.bone)));
+  if (next >= 0) {
+    const btn = document.querySelector(`.room-btn[data-room="${ROOMS[next].id}"]`);
+    btn.classList.remove('hint'); void btn.offsetWidth; btn.classList.add('hint');
+  }
+}
+
+// ---------- Cuidados ----------
+const care = createCare({
+  scene, dog, state, save, burst, hearts, walkDog, cxOf, roomIndex, hemi, sun, camera, renderer, heartTex,
+  goRoom: (id) => { if (ROOMS[current].id !== id || mode !== 'room') showRoom(id); },
+  getMode: () => mode, getCurrent: () => current,
+});
+
+const mischief = createMischief({
+  scene, dog, things, cxOf, walkDog, burst, hearts, camera, renderer, care, state, ROOMS,
+  getMode: () => mode, getCurrent: () => current, showRoom, tidyRoom: (i) => tidy(i),
+});
+
+// ---------- Toques ----------
+const ray = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+const sphere = new THREE.Sphere();
+const hitPt = new THREE.Vector3();
+const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+renderer.domElement.addEventListener('pointerdown', (ev) => {
+  if (mode !== 'room' && mode !== 'wardrobe') return;
+  audio(); resetIdle();
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  let best = null, bestD = Infinity;
+  const consider = (center, radius, kind, ref, bias = 0) => {
+    sphere.set(center, radius);
+    if (ray.ray.intersectSphere(sphere, hitPt)) {
+      const d = hitPt.distanceTo(ray.ray.origin) - bias;
+      if (d < bestD) { bestD = d; best = { kind, ref }; }
+    }
+  };
+  const momHere = mischief.momHere();
+  if (mode === 'room' && !momHere) {
+    mischief.pickables(current).forEach(c => consider(c.c, c.r, 'care', c, c.bias));
+    bones.filter(b => b.room === current).forEach(b => consider(b.holder.position, .6, 'bone', b, 1.5));
+    things.filter(t => t.room === current && t.g.visible && t.state !== 'gone').forEach(t => consider(thingCenter(t, new THREE.Vector3()), t.radius, 'thing', t));
+    care.pickables(current).forEach(c => consider(c.c, c.r, 'care', c, .2));
+  }
+  consider(v3.copy(dog.root.position).add(new THREE.Vector3(0, .95, .2)), .85, 'dog', dog, .6);
+  const act = care.activity;
+  if (best) {
+    if (best.kind === 'bone') collectBone(best.ref);
+    else if (best.kind === 'thing') {
+      const t = best.ref;
+      // ya está en el suelo: ¡Bizcocho lo destroza!
+      if (t.state === 'down' && !care.busy() && mischief.chew(t)) return;
+      knock(t);
+      if (!care.busy() && !mischief.busy()) { walkDogNear(t.g.position, 1.1, 4.5); setTimeout(() => sfx.bark(), 350); }
+    } else if (best.kind === 'care') best.ref.tap();
+    else {
+      // tocar al perrito: despierta, se enjabona o ladra; arrastrar el dedo = caricias
+      rubbing = { x: ev.clientX, y: ev.clientY };
+      if (act && act.type === 'sleep') care.wake();
+      else if (act && act.type === 'bath') care.scrub(1);
+      else if (!act || act.type === 'fetch') petDog();
+    }
+    return;
+  }
+  if (momHere) return;
+  if (mode === 'room' && ray.ray.intersectPlane(floorPlane, hitPt)) {
+    if (mischief.busy()) mischief.stop();
+    if (act && (act.type === 'bath' || act.type === 'sleep' || act.type === 'eat' || act.type === 'goto')) care.interrupt();
+    else if (act && act.type === 'pee') return;
+    else if (act) care.interrupt();
+    walkDog(hitPt.clone(), 3.4);
+    sfx.step();
+  }
+});
+let rubbing = null;
+renderer.domElement.addEventListener('pointermove', (ev) => {
+  if (!rubbing) return;
+  const d = Math.hypot(ev.clientX - rubbing.x, ev.clientY - rubbing.y);
+  rubbing = { x: ev.clientX, y: ev.clientY };
+  care.rub(d);
+});
+const endRub = () => { if (rubbing) care.rubEnd(); rubbing = null; };
+renderer.domElement.addEventListener('pointerup', endRub);
+renderer.domElement.addEventListener('pointercancel', endRub);
+renderer.domElement.addEventListener('pointerleave', endRub);
+
+// ---------- Fin y reinicio ----------
+function win() {
+  mode = 'win';
+  $('#wpanel').hidden = true;
+  sfx.fanfare(); setTimeout(sfx.bark, 900); setTimeout(sfx.bark, 1500);
+  startConfetti();
+  dog.goTo([]);
+  $('#win').hidden = false;
+  $('#bar').hidden = true;
+}
+function restart() {
+  state.found = []; save();
+  bones.splice(0).forEach(b => scene.remove(b.holder));
+  ROOMS.forEach((r, i) => tidy(i));
+  $('#win').hidden = true;
+  $('#bar').hidden = false;
+  renderBones();
+  showRoom('salon');
+}
+
+// ---------- Bucle principal ----------
+let last = performance.now();
+let frameAcc = 0, frames = 0;
+function resize() {
+  const { w, h } = viewport();
+  renderer.setSize(w, h, false);
+  renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+snapCamera();
+
+function loop() {
+  const now = performance.now(); const dt = Math.min(.05, (now - last) / 1000); last = now;
+  computeView();
+  const k = 1 - Math.exp(-dt * 3.2);
+  camPos.lerp(wantPos, k); camTarget.lerp(wantTarget, k);
+  camera.position.copy(camPos); camera.lookAt(camTarget);
+
+  const cx = cxOf(current);
+  const sx = mode === 'room' ? cx : dog.root.position.x;
+  sun.position.set(sx + 4, 10, 7); sun.target.position.set(sx, 0, -1);
+
+  dog.update(dt, camera.position);
+  if (mode === 'win') { if (dog.jumpT <= 0) dog.jump(); dog.happyT = 1; }
+  things.forEach(t => stepThing(t, dt));
+  stepBones(dt);
+  stepParticles(dt);
+  stepConfetti(dt);
+  care.update(dt);
+  mischief.update(dt);
+
+  if (mode === 'room') {
+    idleT += dt; wanderT += dt;
+    if (idleT > 12) { idleT = 0; hint(); }
+    if (care.busy() || mischief.busy() || mischief.momHere()) wanderT = 0;
+    if (wanderT > 7 && !dog.path.length) {
+      wanderT = 0;
+      if (Math.random() < .6) walkDog(new THREE.Vector3(cx + rand(-3.5, 3.5), 0, rand(-.5, 2.8)), 2.2);
+    }
+  }
+
+  renderer.render(scene, camera);
+
+  // calidad adaptable: si va lento, baja la resolución
+  frameAcc += dt; frames++;
+  if (frameAcc > 2) {
+    const avg = frameAcc / frames;
+    if (avg > 1 / 40 && pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - .25); renderer.setPixelRatio(pixelRatio); resize(); }
+    frameAcc = 0; frames = 0;
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// ---------- Botones ----------
+function start() {
+  audio(); sfx.bark();
+  const el = document.documentElement;
+  try { if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen().catch(() => {}); } catch (e) {}
+  $('#intro').hidden = true;
+  $('#bar').hidden = false;
+  renderBones();
+  current = -1;
+  showRoom('salon');
+}
+$('#play').disabled = false;
+$('#play').classList.add('ready');
+$('#loading').hidden = true;
+$('#play').addEventListener('click', start);
+$('#again').addEventListener('click', restart);
+document.querySelectorAll('.room-btn').forEach(b => b.addEventListener('pointerdown', () => {
+  audio();
+  if (mode === 'win') return;
+  if (roomIndex[b.dataset.room] !== current || mode !== (b.dataset.room === 'armario' ? 'wardrobe' : 'room')) showRoom(b.dataset.room);
+}));
+$('#tidy').addEventListener('pointerdown', () => { audio(); sfx.boing(); tidy(current); mischief.tidy(current); care.clearPuddles(current); });
+$('#ball').addEventListener('pointerdown', () => { audio(); care.throwBall(); });
+const muteBtn = $('#mute');
+muteBtn.textContent = state.muted ? '🔇' : '🔊';
+muteBtn.addEventListener('pointerdown', () => {
+  state.muted = !state.muted; setMuted(state.muted); save();
+  muteBtn.textContent = state.muted ? '🔇' : '🔊';
+  if (!state.muted) sfx.pop();
+});
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('contextmenu', e => e.preventDefault());
+
+// Para pruebas automáticas
+window.__bizcocho = { mischief, care, state, things, bones, dog, ROOMS, knock, collectBone, showRoom, get mode() { return mode; } };

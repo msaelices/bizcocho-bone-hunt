@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#ffb3c7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Bizcocho">
+  <title>Bizcocho busca sus huesos</title>
+  <meta name="claude:search" content="Minijuego infantil en 3D para tablet: un perrito llamado Bizcocho busca 10 huesos escondidos en una casa de muñecas con salón, cocina, dormitorio y baño de colores. Se tocan los objetos para tirarlos y descubrir huesos, y se cuida al perrito como a una mascota: comer, beber, pipí, baño con espuma, dormir, caricias y lanzar la pelota. También puede hacer trastadas y romper cosas antes de que mamá vuelva a casa. En el vestidor se le viste con sombreros, gafas y ropa. Juego de buscar objetos, colorido y sin textos.">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <header id="bar" hidden>
+      <div id="bones" aria-label="Huesos encontrados"></div>
+      <nav id="rooms">
+        <button class="room-btn" data-room="salon" style="--c:#ff8fb1" aria-label="Salón">🛋️</button>
+        <button class="room-btn" data-room="cocina" style="--c:#ffd84a" aria-label="Cocina">🍳</button>
+        <button class="room-btn" data-room="cuarto" style="--c:#7cc8ff" aria-label="Dormitorio">🛏️</button>
+        <button class="room-btn" data-room="bano" style="--c:#7fdcc8" aria-label="Baño">🛁</button>
+        <button class="room-btn" data-room="armario" style="--c:#c99a6b" aria-label="Armario">👚</button>
+      </nav>
+      <div id="tools">
+        <button id="ball" class="tool" aria-label="Pelota">🎾</button>
+        <button id="tidy" class="tool" aria-label="Ordenar">🧹</button>
+        <button id="mute" class="tool" aria-label="Sonido">🔊</button>
+      </div>
+    </header>
+    <main id="scene"></main>
+    <div id="wpanel" hidden>
+      <div id="tabs"></div>
+      <div id="items"></div>
+    </div>
+  </div>
+
+  <div id="intro" class="overlay">
+    <h1>Bizcocho<small>busca sus huesos</small></h1>
+    <p id="loading">Cargando…</p>
+    <noscript><p>Este juego necesita JavaScript.</p></noscript>
+    <button id="play" class="bigbtn" aria-label="Jugar" disabled>▶</button>
+  </div>
+
+  <div id="win" class="overlay" hidden>
+    <h1>¡Bravo!<small>10 huesos</small></h1>
+    <button id="again" class="bigbtn ready" aria-label="Jugar otra vez">🔄</button>
+  </div>
+
+  <div id="nogl" class="overlay" hidden>
+    <h1>Ups<small>Este navegador no puede mostrar 3D</small></h1>
+    <a class="bigbtn ready" href="clasico/" aria-label="Versión clásica">▶</a>
+  </div>
+
+  <script>
+    // Si no hay WebGL, ofrecemos la versión clásica en 2D
+    (function () {
+      try { var c = document.createElement('canvas'); if (c.getContext('webgl2') || c.getContext('webgl')) return; } catch (e) {}
+      document.getElementById('intro').hidden = true;
+      document.getElementById('nogl').hidden = false;
+    })();
+  </script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

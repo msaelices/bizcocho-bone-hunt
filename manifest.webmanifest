@@ -1,0 +1,10 @@
+{
+  "name": "Bizcocho busca sus huesos",
+  "short_name": "Bizcocho",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#ffb3c7",
+  "theme_color": "#ffb3c7",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

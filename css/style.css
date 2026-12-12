@@ -1,0 +1,144 @@
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; background: #ffe3ee;
+  font-family: "Baloo 2", "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  touch-action: manipulation; overscroll-behavior: none;
+}
+button { font: inherit; border: 0; cursor: pointer; padding: 0; background: none; touch-action: manipulation; }
+[hidden] { display: none !important; }
+
+#app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+#scene { position: relative; flex: 1 1 auto; min-height: 0; }
+#scene canvas { display: block; touch-action: none; }
+
+/* Barra superior */
+#bar {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 1.5vmin;
+  padding: max(1.2vmin, env(safe-area-inset-top)) max(2vmin, env(safe-area-inset-right)) 1.2vmin max(2vmin, env(safe-area-inset-left));
+  background: rgba(255, 255, 255, .92); box-shadow: 0 .6vmin 0 rgba(0, 0, 0, .06); z-index: 10;
+}
+#bones { display: flex; gap: .3vw; min-width: 0; }
+#bones .slot { width: min(5.6vmin, 3.4vw); height: min(5.6vmin, 3.4vw); filter: grayscale(1) opacity(.25); transition: filter .4s, transform .4s; }
+#bones .slot.got { filter: drop-shadow(0 0 .6vmin #ffd23f); transform: scale(1.12); }
+#bones svg, .flybone svg { width: 100%; height: 100%; display: block; }
+#rooms, #tools { display: flex; gap: 1.5vmin; }
+.room-btn, .tool {
+  width: max(50px, 9.5vmin); height: max(50px, 9.5vmin); border-radius: 30%;
+  font-size: max(26px, 5.4vmin); background: var(--c, #eee);
+  box-shadow: 0 .8vmin 0 rgba(0, 0, 0, .18); transition: transform .15s;
+}
+.tool { background: #f3f3f3; border-radius: 50%; width: max(44px, 8vmin); height: max(44px, 8vmin); font-size: max(22px, 4.4vmin); }
+.room-btn.active { transform: translateY(.5vmin) scale(1.08); box-shadow: 0 0 0 .7vmin #fff, 0 0 0 1.3vmin var(--c); }
+.room-btn:active, .tool:active { transform: translateY(.6vmin); }
+.room-btn.hint { animation: hint .9s 3; }
+@keyframes hint { 30% { transform: scale(1.25) rotate(-8deg); } 60% { transform: scale(1.25) rotate(8deg); } }
+
+.flybone {
+  position: fixed; z-index: 40; pointer-events: none;
+  filter: drop-shadow(0 0 1.2vmin #ffe066);
+  transition: left .8s cubic-bezier(.4, 0, .2, 1), top .8s cubic-bezier(.6, -.6, .4, 1), width .8s, height .8s;
+}
+
+/* Panel del armario */
+#wpanel {
+  position: absolute; right: max(3vmin, env(safe-area-inset-right)); top: 50%; transform: translateY(-40%);
+  background: rgba(255, 248, 238, .95); border-radius: 4vmin; padding: 2.5vmin; z-index: 5;
+  box-shadow: 0 1.2vmin 0 rgba(0, 0, 0, .12), 0 2vmin 6vmin rgba(139, 58, 98, .2);
+  animation: slidein .35s ease-out;
+}
+@keyframes slidein { from { opacity: 0; transform: translate(10%, -40%); } }
+#tabs { display: flex; gap: 1.6vmin; margin-bottom: 2vmin; justify-content: center; }
+#tabs button { width: max(52px, 10.5vmin); height: max(52px, 10.5vmin); border-radius: 30%; font-size: max(28px, 5.8vmin); background: #f3e3cf; }
+#tabs button.active { background: #ffcf5c; box-shadow: 0 0 0 .6vmin #ff9f1c; }
+#items { display: grid; grid-template-columns: repeat(3, auto); gap: 1.6vmin; justify-content: center; }
+#items button {
+  width: max(64px, 12.5vmin); height: max(64px, 12.5vmin); border-radius: 50%;
+  font-size: max(34px, 6.6vmin); background: #fff; box-shadow: 0 .8vmin 0 #e5d2bb;
+}
+#items button.on { background: #c8f7c5; box-shadow: 0 0 0 .7vmin #66d17a; }
+#items button:active { transform: translateY(.6vmin); }
+@media (orientation: portrait) {
+  #wpanel { right: 50%; top: auto; bottom: max(3vmin, env(safe-area-inset-bottom)); transform: translateX(50%); }
+  @keyframes slidein { from { opacity: 0; transform: translate(50%, 10%); } }
+}
+
+/* Pantallas superpuestas */
+.overlay {
+  position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column;
+  align-items: center; justify-content: flex-end; gap: 2vmin; padding-bottom: 7vmin; text-align: center;
+  background: linear-gradient(transparent 45%, rgba(255, 214, 230, .55));
+  pointer-events: none;
+}
+.overlay > * { pointer-events: auto; }
+.overlay h1 {
+  margin: 0 0 auto; padding-top: 5vmin; font-size: 10vmin; line-height: .95; color: #8b3a62;
+  text-shadow: 0 .5vmin 0 #fff, 0 0 3vmin rgba(255, 255, 255, .9);
+}
+.overlay h1 small { display: block; font-size: 5vmin; color: #b0527f; }
+#nogl, #nogl h1 { background: #ffe3ee; }
+#loading { margin: 0; font-size: 4vmin; color: #8b3a62; }
+.bigbtn {
+  width: 22vmin; height: 22vmin; border-radius: 50%; display: grid; place-items: center; text-decoration: none;
+  background: #cfcfcf; color: #fff; font-size: 11vmin; box-shadow: 0 1.2vmin 0 #a9a9a9;
+}
+.bigbtn.ready { background: #66d17a; box-shadow: 0 1.2vmin 0 #3fa556; animation: pulse 1.4s infinite; }
+.bigbtn:active { transform: translateY(1vmin); }
+@keyframes pulse { 50% { scale: 1.08; } }
+@media (prefers-reduced-motion: reduce) { .bigbtn.ready, .room-btn.hint { animation: none; } }
+
+/* Bocadillo de necesidades sobre la cabeza de Bizcocho */
+#need {
+  position: absolute; z-index: 4; transform: translate(-50%, -100%);
+  width: max(64px, 12vmin); height: max(64px, 12vmin); border-radius: 50%;
+  background: #fff; font-size: max(34px, 6.5vmin);
+  box-shadow: 0 .8vmin 0 rgba(0, 0, 0, .12), 0 0 0 .6vmin #ffd23f;
+  animation: needbob 1s ease-in-out infinite;
+}
+#need::after {
+  content: ""; position: absolute; left: 50%; bottom: -1.4vmin; transform: translateX(-50%);
+  border: 1.6vmin solid transparent; border-top-color: #fff; border-bottom: 0;
+}
+@keyframes needbob { 50% { margin-top: -1.2vmin; } }
+
+@media (max-aspect-ratio: 5/4) {
+  #bar { flex-wrap: wrap; justify-content: center; row-gap: 1vmin; }
+  #bones { order: 3; width: 100%; justify-content: center; }
+  #bones .slot { width: 6vmin; height: 6vmin; }
+  .room-btn { width: max(46px, 9vmin); height: max(46px, 9vmin); font-size: max(24px, 5vmin); }
+}
+
+/* Cochecito de mamá: avanza hacia casa */
+#momtrack {
+  position: absolute; left: max(2vmin, env(safe-area-inset-left)); top: 2vmin; z-index: 4;
+  width: min(38vmin, 40vw); height: max(44px, 8vmin); font-size: max(26px, 5vmin);
+  background: rgba(255, 255, 255, .85); border-radius: 5vmin; box-shadow: 0 .6vmin 0 rgba(0, 0, 0, .1);
+}
+#momtrack .road { position: absolute; left: 6%; right: 16%; top: 50%; height: .7vmin; background: repeating-linear-gradient(90deg, #c9b8a6 0 2vmin, transparent 2vmin 3.4vmin); }
+#momtrack .car { position: absolute; top: 50%; transform: translateY(-55%) scaleX(-1); transition: left .5s linear; }
+#momtrack .home { position: absolute; right: 3%; top: 50%; transform: translateY(-55%); }
+#momtrack.near { animation: honk .5s infinite; }
+@keyframes honk { 50% { transform: scale(1.06) rotate(-1.5deg); } }
+
+/* Lo que dice mamá */
+#momsay {
+  position: absolute; z-index: 6; transform: translate(-50%, -100%); pointer-events: none;
+  background: #fff; border-radius: 50%; width: max(70px, 13vmin); height: max(70px, 13vmin);
+  display: grid; place-items: center; font-size: max(40px, 7.5vmin);
+  box-shadow: 0 .8vmin 0 rgba(0, 0, 0, .12), 0 0 0 .6vmin #ff8fb1;
+  animation: pop .35s cubic-bezier(.3, 1.8, .5, 1);
+}
+@keyframes pop { from { transform: translate(-50%, -100%) scale(.2); } }
+
+/* Tarjeta cuando llega mamá */
+#momcard {
+  position: fixed; left: 50%; top: 50%; z-index: 35; transform: translate(-50%, -50%);
+  background: #fff8ee; border-radius: 5vmin; padding: 4vmin 6vmin; text-align: center;
+  box-shadow: 0 1.4vmin 0 rgba(0, 0, 0, .15), 0 3vmin 10vmin rgba(139, 58, 98, .35);
+  display: flex; flex-direction: column; align-items: center; gap: 2vmin;
+  animation: cardin .45s cubic-bezier(.3, 1.6, .5, 1);
+}
+#momcard .face { font-size: 16vmin; line-height: 1; }
+#momcard .stars { font-size: 9vmin; letter-spacing: 1vmin; }
+@keyframes cardin { from { transform: translate(-50%, -50%) scale(.3); opacity: 0; } }
+@media (max-aspect-ratio: 5/4) { #momtrack { top: auto; bottom: 2vmin; left: 50%; transform: translateX(-50%); } }
