@@ -9,6 +9,7 @@ import { sfx, audio, setMuted } from './audio.js';
 import { createCare, DEFAULT_NEEDS } from './care.js';
 import { createMischief } from './mischief.js';
 import { createParrot } from './parrot.js';
+import { createGarden } from './garden.js';
 import { createBadges, validBadges } from './badges.js';
 
 const TOTAL_BONES = 10;
@@ -22,9 +23,9 @@ const DEFAULT_OUTFIT = { hat: 'none', glasses: 'none', neck: 'collar', body: 'no
 const state = (() => {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (s && Array.isArray(s.found)) return { found: s.found, outfit: { ...DEFAULT_OUTFIT, ...s.outfit }, muted: !!s.muted, needs: { ...DEFAULT_NEEDS, ...s.needs }, badges: validBadges(s.badges) };
+    if (s && Array.isArray(s.found)) return { found: s.found, outfit: { ...DEFAULT_OUTFIT, ...s.outfit }, muted: !!s.muted, needs: { ...DEFAULT_NEEDS, ...s.needs }, badges: validBadges(s.badges), garden: !!s.garden };
   } catch (e) {}
-  return { found: [], outfit: { ...DEFAULT_OUTFIT }, muted: false, needs: { ...DEFAULT_NEEDS }, badges: validBadges() };
+  return { found: [], outfit: { ...DEFAULT_OUTFIT }, muted: false, needs: { ...DEFAULT_NEEDS }, badges: validBadges(), garden: false };
 })();
 const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {} };
 setMuted(state.muted);
@@ -64,7 +65,7 @@ const ROOMS = [
     id: 'salon', color: '#ff8fb1',
     wall: () => tex.stripesWall('#ffc6d6', '#ffb3c8'), floor: () => tex.wood(),
     furniture: [
-      ['window', [-2.6, 2.5, -3.95]], ['shelf', [.5, 2.3, -3.72], [2.8]], ['sofa', [2.3, 0, -3.1]],
+      ['shelf', [.5, 2.3, -3.72], [2.8]], ['sofa', [2.3, 0, -3.1]],
       ['rug', [-1.3, 0, .8], [1.7]],
     ],
     objs: [
@@ -77,7 +78,7 @@ const ROOMS = [
       { k: 'cushion', p: [2.3, .77, -3.0], c: '#ffd23f' },
       { k: 'plant', p: [4.3, 0, -1.6] },
       { k: 'radio', p: [-4.0, 0, -2.4], ry: .4 },
-      { k: 'balloon', p: [-4.2, 0, -3.5] },
+      { k: 'balloon', p: [.5, 0, -3.4] },
     ],
   },
   {
@@ -148,9 +149,22 @@ const ROOMS = [
       { k: 'balloon', p: [4.3, 0, -3.3] },
     ],
   },
+  {
+    id: 'jardin', color: '#8fd16a', outdoor: true, furniture: [], // el decorado está en garden.js
+    objs: [
+      { k: 'gnome', p: [1.1, 0, -2.6], ry: -.2 },
+      { k: 'gnome', p: [-4.3, 0, -1.2], ry: .4, c: '#ffb020' },
+      { k: 'flowers', p: [-1.2, 0, -3.3] },
+      { k: 'flowers', p: [-.2, 0, -3.3], c: '#9b5de5' },
+      { k: 'flowers', p: [4.4, 0, -.5], c: '#ff8a5c' },
+      { k: 'watercan', p: [-4.2, 0, -2.7], ry: -.4 },
+      { k: 'ball', p: [2.3, 0, .6] },
+    ],
+  },
 ];
 const roomIndex = Object.fromEntries(ROOMS.map((r, i) => [r.id, i]));
-const cxOf = (i) => i * STEP;
+const SALON = 0, GARDEN = ROOMS.length - 1, HOUSE = GARDEN; // dentro de casa: de 0 a HOUSE - 1
+const cxOf = (i) => (i === GARDEN ? 7 : i) * STEP; // el jardín va aparte; se llega por la puerta de cristal
 const nav = createNav({ cxOf, count: ROOMS.length, width: ROOM_W, zMin: -3.55, zMax: ROOM_D / 2 - .7 });
 const SOLID = ['sofa', 'fridge', 'chair', 'counter', 'bed', 'nightstand', 'sink', 'wardrobe']; // por debajo de la mesa sí se pasa
 const SUPPORT = [...SOLID, 'table', 'shelf'];
@@ -178,8 +192,8 @@ function addFurniture(room, i) {
 }
 
 function buildHouse() {
-  ROOMS.forEach(addFurniture);
-  const total = STEP * ROOMS.length;
+  ROOMS.forEach((r, i) => { if (!r.outdoor) addFurniture(r, i); });
+  const total = STEP * HOUSE;
   const left = -ROOM_W / 2 - GAP / 2, right = left + total;
   // base de la casa
   const base = mesh(G.box(total + .8, .5, ROOM_D + .6, .1), mat('#ffffff', { roughness: .5 }), left + total / 2, -.27, .15);
@@ -192,7 +206,7 @@ function buildHouse() {
   const wallSide = mat('#fff4e0', { roughness: .8 });
   scene.add(mesh(G.box(.3, ROOM_H, ROOM_D, .05), wallSide, left - .15, ROOM_H / 2, 0));
   scene.add(mesh(G.box(.3, ROOM_H, ROOM_D, .05), wallSide, right + .15, ROOM_H / 2, 0));
-  for (let i = 0; i < ROOMS.length - 1; i++) {
+  for (let i = 0; i < HOUSE - 1; i++) {
     const x = cxOf(i) + STEP / 2;
     scene.add(mesh(G.box(.3, ROOM_H, 4.4, .05), wallSide, x, ROOM_H / 2, -ROOM_D / 2 + 2.2));
   }
@@ -468,22 +482,32 @@ dog.root.traverse(o => { if (o.isMesh && o.material && !o.material.transparent) 
 dog.root.position.set(-1.5, 0, 1.2);
 scene.add(dog.root);
 
-function roomAt(x) { return clampN(Math.round(x / STEP), 0, ROOMS.length - 1); }
+function roomAt(x) { return x > HOUSE * STEP ? GARDEN : clampN(Math.round(x / STEP), 0, HOUSE - 1); }
 function dogRoom() { return roomAt(dog.root.position.x); }
+function legs(from, a, b, target) {
+  if (a === b) return nav.route(b, from, target);
+  // cruza por la parte de delante, por donde están los pasos
+  const z = 1.8, side = Math.sign(cxOf(b) - from.x), pts = [];
+  const out = new THREE.Vector3(from.x, 0, z), entry = new THREE.Vector3(cxOf(b) - side * (ROOM_W / 2 - .8), 0, z);
+  if (from.z < z - .05) pts.push(...nav.route(a, from, out));
+  return [...pts, entry, ...nav.route(b, entry, target)];
+}
 function walkDog(target, speed = 3.2, onArrive = null) {
-  const ri = current;
+  const ri = current, here = dogRoom(), from = dog.root.position;
   nav.clamp(target, ri);
-  const from = dog.root.position, pts = [];
-  if (dogRoom() !== ri) {
-    // cruza por la parte de delante, por donde están las puertas
-    const z = 1.8, side = Math.sign(cxOf(ri) - from.x);
-    const out = new THREE.Vector3(from.x, 0, Math.max(z, from.z));
-    const entry = new THREE.Vector3(cxOf(ri) - side * (ROOM_W / 2 - .8), 0, z);
-    if (from.z < z - .05) pts.push(...nav.route(dogRoom(), from, out));
-    pts.push(entry, ...nav.route(ri, entry, target));
-    speed = Math.max(speed, Math.abs(target.x - from.x) / 1.6);
-  } else pts.push(...nav.route(ri, from, target));
-  dog.goTo(pts, speed, onArrive);
+  const fast = (to) => Math.max(speed, Math.abs(to.x - from.x) / 1.6);
+  if ((here === GARDEN) !== (ri === GARDEN)) {
+    // por la puerta de cristal
+    const inside = here === GARDEN ? GARDEN : SALON, door = garden.doorSpot(inside);
+    dog.goTo(legs(from, here, inside, door), Math.max(4.5, fast(door)), () => {
+      from.copy(garden.doorSpot(inside === GARDEN ? SALON : GARDEN));
+      lookYaw = 0; snapCamera();
+      const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+      walkDog(target, speed, onArrive);
+    });
+    return;
+  }
+  dog.goTo(legs(from, here, ri, target), here === ri ? speed : fast(target), onArrive);
 }
 function walkDogNear(p, off = .5, speed = 4.2) {
   const t = new THREE.Vector3(p.x, 0, p.z + off);
@@ -498,6 +522,13 @@ let sniff = null;     // lo último que ha tirado: se acerca a olerlo
 let errand = null;    // { t, path, hitT }: a por la que va ahora (hitT: ya ha llegado y está saltando)
 function askKnock(t) {
   if (t.state !== 'rest' && t.state !== 'down') return;
+  if (garden.holding()) { // con la bola en la boca, se la lanza
+    garden.throwAt(thingCenter(t, new THREE.Vector3()), t.room, () => {
+      if (t.state !== 'rest' && t.state !== 'down') return;
+      knock(t); setTimeout(() => { if (t.state !== 'float') mischief.smash(t); }, 180);
+    });
+    return;
+  }
   if (t.state === 'rest') t.wiggle = .5; // se nota el toque aunque el perrito aún no haya llegado
   sfx.step();
   if ((errand && errand.t === t) || errands.includes(t)) return;
@@ -527,7 +558,7 @@ function stepErrands(dt) {
   }
   // otra cosa le ha cambiado el camino (un hueso, la comida...): lo retoma después
   if (errand && dog.path !== errand.path) { errands.unshift(errand.t); errand = null; }
-  if (errand || care.busy() || mischief.busy() || dog.jumpT > 0) return;
+  if (errand || care.busy() || mischief.busy() || garden.busy() || dog.jumpT > 0) return;
   if (!errands.length) {
     if (!sniff || sniff.state === 'fly') return;
     if (sniff.state === 'down' && sniff.g.position.z > dog.root.position.z + .5) {
@@ -552,11 +583,11 @@ let asideT = 0;
 const ASIDE = [0, .8, 1.6].flatMap(z => [0, .9, -.9, 1.5, -1.5, 2.2, -2.2].map(x => [x, z])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
 function stepAside(dt) {
   if (mode !== 'room' || errand || errands.length || dog.path.length || rubbing || drag || dog.jumpT > 0 || dog.pose !== 'stand'
-    || care.busy() || mischief.busy() || mischief.momHere()) { asideT = 0; return; }
+    || care.busy() || mischief.busy() || garden.busy() || mischief.momHere()) { asideT = 0; return; }
   if ((asideT += dt) < .6) return;
   asideT = -1.5;
   const spots = [...bones.filter(b => b.room === current).map(b => b.holder.position),
-    ...things.filter(t => t.room === current && t.state === 'down').map(t => thingCenter(t, new THREE.Vector3())),
+    ...things.filter(t => t.room === current && (t.state === 'down' || t.state === 'rest' && t.home.pos.y < .1)).map(t => thingCenter(t, new THREE.Vector3())),
     ...care.pickables(current).map(c => c.c).filter(p => p.y < .5)]; // cuencos, camita, empapador...
   const here = dog.root.position, depth = camera.position.z - here.z;
   // ¿la línea de la cámara a la cosa pasa por el perrito si se pone en (x, z)?
@@ -583,7 +614,7 @@ function petDog() {
 }
 
 // ---------- Cámara ----------
-let care = null, mischief = null, badges = null;
+let care = null, mischief = null, badges = null, garden = null;
 function emit(on, arg) { if (badges) badges.emit(on, arg); }
 let current = 0;
 let mode = 'intro'; // intro | room | wardrobe | win
@@ -599,7 +630,7 @@ const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 // Hasta dónde se mueve la cámara a los lados: en el paso de delante se asoma a la habitación vecina
 function lookLimits(ri, z) {
   const out = THREE.MathUtils.smoothstep(z, -.2, .8) * (STEP / 2 - 3.4), cx = cxOf(ri);
-  return [cx - 3.4 - (ri > 0 ? out : 0), cx + 3.4 + (ri < ROOMS.length - 1 ? out : 0)];
+  return [cx - 3.4 - (ri > 0 && ri < HOUSE ? out : 0), cx + 3.4 + (ri < HOUSE - 1 ? out : 0)];
 }
 function computeView() {
   const { w, h } = viewport();
@@ -662,6 +693,7 @@ function enterRoom(ri) {
 function walkTo(p, speed) { enterRoom(roomAt(p.x)); walkDog(p.clone(), speed); }
 
 function showRoom(id) {
+  if (id === 'jardin' && !garden.isOpen()) { showRoom('salon'); care.pointAt(garden.hintSpot(), 5); return; } // antes hay que romper la puerta
   const ri = roomIndex[id];
   const changed = ri !== current || mode !== 'room' && mode !== 'wardrobe';
   if (care) care.onRoomChange(ri);
@@ -738,23 +770,30 @@ function hint() {
 }
 
 // ---------- Cuidados ----------
+const SKY = new THREE.Color('#a9dfff');
 care = createCare({
   scene, dog, state, save, burst, hearts, walkDog, cxOf, roomIndex, hemi, sun, camera, renderer, heartTex, nav, focus, emit,
+  sky: () => dogRoom() === GARDEN && SKY,
   goRoom: (id) => { if (ROOMS[current].id !== id || mode !== 'room') showRoom(id); },
   getMode: () => mode, getCurrent: () => current,
 });
 
 mischief = createMischief({
-  scene, dog, things, cxOf, walkDog, burst, hearts, camera, renderer, care, state, ROOMS,
-  getMode: () => mode, getCurrent: () => current, showRoom, tidyRoom: (i) => tidy(i), emit,
+  scene, dog, things, cxOf, walkDog, roomAt, burst, hearts, camera, renderer, care, state, ROOMS,
+  getMode: () => mode, getCurrent: () => current, showRoom, tidyRoom: (i) => { tidy(i); garden.tidy(i); }, emit,
+});
+
+garden = createGarden({
+  scene, dog, nav, cxOf, SALON, GARDEN, walkDog, burst, state, save, emit, care, mischief, showRoom, dogRoom, pointAt: care.pointAt,
+  getRoom: () => current, talk: (text) => badges.talk(text),
 });
 
 const parrot = createParrot({ scene, nav, cxOf, rooms: ROOMS, dog });
 badges = createBadges({
-  state, save, things, restore, showRoom, mischief, care, parrot, focus, pointAt: care.pointAt,
+  state, save, things, restore, showRoom, mischief, care, garden, parrot, focus, pointAt: care.pointAt,
   getRoom: () => ROOMS[current] && ROOMS[current].id, getMode: () => mode,
   openTab: (slot) => { wardrobeTab = slot; showRoom('armario'); },
-  spot: (k) => k === 'rug' ? new THREE.Vector3(-1.3, 0, .8)
+  spot: (k) => k === 'rug' ? new THREE.Vector3(-1.3, 0, .8) : k === 'glass' ? garden.hintSpot() : k === 'dig' ? garden.digSpot()
     : new THREE.Vector3(cxOf(current) + (dog.root.position.x - cxOf(current) > 2.3 ? 1.5 : 3.1), 1.2, -2.6), // sofá o cama: el lado que no tapa Bizcocho
   floorAhead: () => { const cx = cxOf(current); return new THREE.Vector3(cx + (dog.root.position.x > cx ? -2.5 : 2.5), .3, 1.5); },
   celebrate: () => { sfx.fanfare(); startConfetti(); dog.happy(3); },
@@ -790,6 +829,7 @@ function leaveForWalk() {
   if (act && act.type === 'pee') return false;
   clearErrands(); focusT = 0;
   if (mischief.busy()) mischief.stop();
+  garden.stop();
   if (act) care.interrupt();
   return true;
 }
@@ -822,10 +862,11 @@ renderer.domElement.addEventListener('pointerdown', (ev) => {
     // la habitación de ahora y las de al lado, si se ven
     const here = dogRoom();
     for (const ri of new Set([current, here, here - 1, here + 1])) {
-      if (!ROOMS[ri]) continue;
+      if (!ROOMS[ri] || (ri === GARDEN) !== (here === GARDEN)) continue;
       const see = (p) => ri === here || !behindWall(p, ri);
       const add = (c, bias = 0) => see(c.c) && consider(c.c, c.r, 'care', { tap: () => { enterRoom(ri); c.tap(); } }, c.bias ?? bias);
       mischief.pickables(ri).forEach(c => add(c));
+      garden.pickables(ri).forEach(c => add(c));
       bones.filter(b => b.room === ri && see(b.holder.position)).forEach(b => consider(b.holder.position, .6, 'bone', b, 1.5));
       things.filter(t => t.room === ri && t.g.visible && t.state !== 'gone').forEach(t => { const c = thingCenter(t, new THREE.Vector3()); if (see(c)) consider(c, t.radius, 'thing', t, .9); }); // por delante de la bañera y los muebles grandes
       care.pickables(ri).forEach(c => add(c, .2));
@@ -898,7 +939,7 @@ function restart() {
   state.found = []; save();
   bones.splice(0).forEach(b => scene.remove(b.holder));
   ROOMS.forEach((r, i) => tidy(i));
-  mischief.reset(); care.clearPuddles(null);
+  mischief.reset(); garden.reset(); care.clearPuddles(null);
   $('#win').hidden = true;
   $('#bar').hidden = false;
   renderBones();
@@ -940,6 +981,7 @@ function loop() {
   stepConfetti(dt);
   care.update(dt);
   mischief.update(dt);
+  garden.update(dt);
   parrot.goTo(Math.max(0, current)); parrot.update(dt);
   badges.update(dt);
   stepRun(dt);
@@ -949,7 +991,7 @@ function loop() {
   if (mode === 'room') {
     idleT += dt; wanderT += dt;
     if (idleT > 12) { idleT = 0; hint(); }
-    if (care.busy() || mischief.busy() || mischief.momHere() || errand || errands.length) wanderT = 0;
+    if (care.busy() || mischief.busy() || garden.busy() || mischief.momHere() || errand || errands.length) wanderT = 0;
     if (wanderT > 7 && !dog.path.length) {
       wanderT = 0;
       if (Math.random() < .6) walkDog(dog.root.position.clone().add(new THREE.Vector3(rand(-1.6, 1.6), 0, rand(-1.2, 1.2))), 1.6);
@@ -991,7 +1033,7 @@ document.querySelectorAll('.room-btn').forEach(b => b.addEventListener('pointerd
   if (mode === 'win') return;
   if (roomIndex[b.dataset.room] !== current || mode !== (b.dataset.room === 'armario' ? 'wardrobe' : 'room')) showRoom(b.dataset.room);
 }));
-$('#tidy').addEventListener('pointerdown', () => { audio(); sfx.boing(); clearErrands(); tidy(current); mischief.tidy(current); care.clearPuddles(current); });
+$('#tidy').addEventListener('pointerdown', () => { audio(); sfx.boing(); clearErrands(); tidy(current); garden.tidy(current); mischief.tidy(current); care.clearPuddles(current); });
 $('#ball').addEventListener('pointerdown', () => { audio(); care.throwBall(); });
 const muteBtn = $('#mute');
 muteBtn.textContent = state.muted ? '🔇' : '🔊';

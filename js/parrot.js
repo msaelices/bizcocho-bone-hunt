@@ -6,7 +6,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const FLIGHT = 1.5; // segundos de una percha a otra
 
 // Percha de cada habitación: [x, z, altura]
-const PERCHES = { salon: [-1.35, -3.1, 1.25], cocina: [-2.3, -3.1, 1.25], cuarto: [-1.4, -3.1, 1.25], bano: [0, -3, 1.25], armario: [.1, -1.5, .5] };
+const PERCHES = { salon: [-1.35, -3.1, 1.25], cocina: [-2.3, -3.1, 1.25], cuarto: [-1.4, -3.1, 1.25], bano: [0, -3, 1.25], armario: [.1, -1.5, .5], jardin: [2.1, -3.1, 1.25] };
 
 function makePerch(h) {
   const wood = mat('#a8703f', { roughness: .8 }), dark = mat('#7d4f2a', { roughness: .8 });
@@ -68,6 +68,7 @@ export function createParrot({ scene, nav, cxOf, rooms, dog }) {
     if (i === room) return;
     room = i; flyT = FLIGHT;
     from.copy(p.root.position);
+    if (from.distanceTo(spots[i]) > 25) from.copy(spots[i]).add(V(-5, 3, 5)); // al jardín llega volando desde la casa
     // pasa por delante de los tabiques
     mid.copy(from).add(spots[i]).multiplyScalar(.5); mid.y = 2.6; mid.z = 4.5;
   }

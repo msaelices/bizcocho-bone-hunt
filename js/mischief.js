@@ -16,7 +16,7 @@ const BREAK = {
   teddy: 'stuffing', cloud: 'stuffing', unicorn: 'stuffing', yarn: 'stuffing', duck: 'stuffing', cushion: 'stuffing',
   cake: 'eat', apple: 'eat', banana: 'eat', honey: 'eat',
   paper: 'paper', books: 'pages', openbook: 'pages',
-  plant: 'plant',
+  plant: 'plant', flowers: 'plant',
 };
 
 // ---------- Mamá: diseño propio con formas básicas ----------
@@ -64,7 +64,7 @@ function makeMom() {
 }
 
 export function createMischief(ctx) {
-  const { scene, dog, things, cxOf, walkDog, burst, hearts, camera, renderer, care, state, getMode, getCurrent, showRoom, ROOMS, tidyRoom, emit } = ctx;
+  const { scene, dog, things, cxOf, walkDog, roomAt, burst, hearts, camera, renderer, care, state, getMode, getCurrent, showRoom, ROOMS, tidyRoom, emit } = ctx;
 
   // punto relativo a Bizcocho, en las medidas de su modelo
   const dogAt = (x, y, z) => dog.root.position.clone().add(V(x, y, z).multiplyScalar(DOG_SCALE));
@@ -171,6 +171,19 @@ export function createMischief(ctx) {
     } else sfx.shatter();
     addMess(t.room, 3, objs);
   }
+
+  // Esquirlas de algo que no es un objeto de la casa (cristal, tierra)
+  function shards(pos, room, n, material, pts) {
+    const objs = [];
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(new THREE.TetrahedronGeometry(rand(.05, .15)), material);
+      m.position.copy(pos).add(V(rand(-.4, .4), rand(-.2, .6), 0)); m.scale.set(1, rand(.6, 1.3), .5);
+      objs.push(addPiece(m, room, V(rand(-2, 2), rand(1.5, 4), rand(.3, 2.6)), V(rand(-12, 12), rand(-12, 12), rand(-12, 12))).m);
+    }
+    addMess(room, pts, objs);
+  }
+  // La bola pesada hace añicos lo que es duro
+  function smash(t) { if (t.state !== 'broken' && t.state !== 'gone' && !BREAK[t.def.k]) breakThing(t); }
 
   // ---------- Papel higiénico desenrollado por la habitación ----------
   let paper = null;
@@ -290,7 +303,7 @@ export function createMischief(ctx) {
     g.children.forEach(c => { c.rotation.x = -Math.PI / 2; c.castShadow = false; });
     g.position.copy(p); g.rotation.y = dog.heading;
     scene.add(g);
-    const ri = Math.round(p.x / (cxOf(1) - cxOf(0)));
+    const ri = roomAt(p.x);
     addMess(ri, .25, [g]);
     emit('mud');
   }
@@ -510,7 +523,7 @@ export function createMischief(ctx) {
   function reset() { tidy(null); sofaRips = bedRips = 0; mom.timeLeft = MOM_TIME; }
 
   return {
-    update, chew, pickables, tidy, reset, messScore,
+    update, chew, shards, smash, pickables, tidy, reset, messScore,
     mend: () => { if (sofaRips >= 4) sofaRips = 0; if (bedRips >= 4) bedRips = 0; },
     busy: () => busyT > 0 || !!paper,
     stop: () => { if (paper) endPaper(); busyT = 0; dog.faceLock = null; },

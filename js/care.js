@@ -502,7 +502,7 @@ export function createCare(ctx) {
     ctx.nightK = (ctx.nightK || 0) + (night - (ctx.nightK || 0)) * Math.min(1, dt * 1.5);
     const nk = ctx.nightK;
     hemi.intensity = 1.1 - nk * .8; sun.intensity = 2.4 - nk * 2.1; scene.environmentIntensity = .4 - nk * .3;
-    scene.background.copy(DAY_BG).lerp(NIGHT_BG, nk);
+    scene.background.copy(ctx.sky() || DAY_BG).lerp(NIGHT_BG, nk);
 
     // flecha
     if (pointer.visible) {

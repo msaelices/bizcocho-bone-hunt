@@ -162,6 +162,26 @@ export const tex = {
     g.fillStyle = '#7bd389'; g.beginPath(); g.ellipse(128, h + 20, 200, 70, 0, 0, 7); g.fill();
   }),
 
+  grass: () => canvasTex(512, 512, (g, w, h) => {
+    g.fillStyle = '#7ccf5f'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++) {
+      const x = rnd(0, w), y = rnd(0, h);
+      g.strokeStyle = ['#69bd4e', '#8fdc70', '#5fb147'][i % 3]; g.lineWidth = 2; g.globalAlpha = .6;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-4, 4), y - rnd(6, 14)); g.stroke();
+    }
+  }, [12, 12]),
+  crack: () => canvasTex(256, 384, (g, w, h) => {
+    const cx = w * .5, cy = h * .5, rays = 13;
+    g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 3;
+    const pts = Array.from({ length: rays }, (_, i) => {
+      const a = i / rays * Math.PI * 2 + rnd(-.15, .15), line = [[cx, cy]];
+      for (let r = 34; r < 300; r += 34) line.push([cx + Math.cos(a + rnd(-.09, .09)) * r, cy + Math.sin(a + rnd(-.09, .09)) * r]);
+      return line;
+    });
+    pts.forEach(l => { g.beginPath(); l.slice(0, 5 + Math.floor(rnd(0, 4))).forEach(([x, y]) => g.lineTo(x, y)); g.stroke(); });
+    g.lineWidth = 2;
+    [1, 2, 4].forEach(k => pts.forEach((l, i) => { if (Math.random() < .75) { const n = pts[(i + 1) % rays]; g.beginPath(); g.moveTo(...l[k]); g.lineTo(...n[k]); g.stroke(); } }));
+  }),
   glow: () => canvasTex(128, 128, (g, w, h) => {
     const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
     gr.addColorStop(0, 'rgba(255,250,200,1)'); gr.addColorStop(.35, 'rgba(255,220,90,.55)'); gr.addColorStop(1, 'rgba(255,200,0,0)');

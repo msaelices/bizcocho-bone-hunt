@@ -309,6 +309,36 @@ export const OBJECTS = {
     const b = mesh(G.sphere(.22), new THREE.MeshPhysicalMaterial({ map: tex.beachball(), roughness: .3, clearcoat: 1 }), 0, .22, 0);
     return group(b);
   },
+  gnome(color = '#e5484d') {
+    const skin = mat('#ffd0ae', { roughness: .7 }), beard = mat('#ffffff', { roughness: .9 });
+    return group(
+      mesh(G.cyl(.15, .2, .3), shiny('#3d8bfd'), 0, .17, 0),
+      mesh(G.sphere(.08), mat('#7d4f2a'), -.09, .05, .12), mesh(G.sphere(.08), mat('#7d4f2a'), .09, .05, .12),
+      mesh(G.sphere(.15), skin, 0, .42, 0),
+      rot(scl(mesh(G.cone(.14, .3), beard, 0, .3, .08), 1, 1, .7), Math.PI - .15, 0, 0),
+      mesh(G.sphere(.04), mat('#ff9f7a'), 0, .42, .15),
+      mesh(G.sphere(.018), black, -.055, .47, .13), mesh(G.sphere(.018), black, .055, .47, .13),
+      mesh(G.cone(.17, .42), shiny(color), 0, .71, 0),
+    );
+  },
+  flowers(color = '#ff6fa3') {
+    const g = group(scl(mesh(G.sphere(.24, 20, 12), mat('#6b4423', { roughness: 1 }), 0, 0, 0), 1, .3, 1));
+    const stem = mat('#3fa556'), petal = mat(color), core = mat('#ffd23f');
+    [[-.13, .42, .04], [.02, .55, -.06], [.15, .38, .07]].forEach(([x, h, z]) => {
+      g.add(mesh(G.cyl(.016, .016, h, 8), stem, x, h / 2, z), mesh(G.sphere(.055, 12, 8), core, x, h, z + .04));
+      for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; g.add(scl(mesh(G.sphere(.065, 12, 8), petal, x + Math.cos(a) * .085, h + Math.sin(a) * .085, z), 1, 1, .5)); }
+      g.add(rot(scl(mesh(G.sphere(.09, 12, 8), stem, x + .06, h * .4, z), 1, .35, .5), 0, 0, .6));
+    });
+    return g;
+  },
+  watercan() {
+    const m = shiny('#35b88f');
+    return group(
+      mesh(G.cyl(.18, .2, .32), m, 0, .16, 0),
+      rot(mesh(G.cyl(.03, .05, .38), m, .28, .24, 0), 0, 0, -.9), rot(mesh(G.cyl(.09, .04, .07), m, .44, .37, 0), 0, 0, -.9),
+      rot(mesh(G.torus(.15, .025, Math.PI), m, -.16, .22, 0), 0, 0, Math.PI / 2),
+    );
+  },
   train() {
     const red = shiny('#e53950'), blue = shiny('#3d8bfd'), y = shiny('#ffd23f');
     const g = group(

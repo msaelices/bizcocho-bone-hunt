@@ -60,6 +60,8 @@ export const sfx = {
   praise() { [784, 988, 1175, 1568].forEach((f, i) => tone(f, .22, 'sine', .18, null, i * .08)); },
   throwBall() { tone(300, .25, 'sine', .15, 900); },
   shatter() { noise(.25, .5, 0, 5000); for (let i = 0; i < 6; i++) tone(2000 + Math.random() * 3000, .08, 'triangle', .06, null, .02 + i * .04); },
+  crack() { noise(.12, .5, 0, 4200); for (let i = 0; i < 4; i++) tone(2600 + Math.random() * 2000, .05, 'triangle', .07, null, i * .05); },
+  dig() { noise(.12, .3, 0, 700 + Math.random() * 400); noise(.08, .18, .1, 1400); },
   rip() { noise(.45, .4, 0, 1800); noise(.2, .25, .2, 3000); },
   growl() { tone(110, .5, 'sawtooth', .07, 90); tone(140, .3, 'square', .04, 100, .15); },
   honk() { tone(440, .18, 'square', .09); tone(370, .25, 'square', .09, null, .22); },

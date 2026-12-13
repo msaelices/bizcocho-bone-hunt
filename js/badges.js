@@ -8,14 +8,18 @@ const M = [
   { id: 'cushion', icon: 'cushion', c: '#ff6fa3', text: '¡Destroza un cojín!', on: 'break', arg: ['cushion'], room: 'salon' },
   { id: 'knock', icon: '🧸', c: '#3d8bfd', text: '¡Tira cinco cosas al suelo!', on: 'knock', n: 5 },
   { id: 'cake', icon: '🎂', c: '#9b5de5', text: '¡Cómete la tarta!', on: 'break', arg: ['cake'], room: 'cocina' },
+  { id: 'glass', icon: '🎳', c: '#2bb5c0', text: '¡Coge la bola y rompe la puerta de cristal!', on: 'glass', spot: 'glass', room: 'salon' },
+  { id: 'dig', icon: '🕳️', c: '#a8703f', text: '¡Cava un agujero en el jardín!', on: 'dig', spot: 'dig', room: 'jardin' },
   { id: 'sofa', icon: '🛋️', c: '#35b88f', text: '¡Muerde el sofá!', on: 'rip', arg: ['sofa'], spot: 'sofa', room: 'salon' },
   { id: 'paper', icon: '🧻', c: '#2bb5c0', text: '¡Desenrolla el papel del baño!', on: 'break', arg: ['paper'], room: 'bano' },
   { id: 'balloon', icon: '🎈', c: '#ffb020', text: '¡Explota el globo!', on: 'pop', arg: ['balloon'], room: 'salon' },
+  { id: 'gnome', icon: 'gnome', c: '#35b88f', text: '¡Rompe un gnomo del jardín!', on: 'break', arg: ['gnome'], room: 'jardin' },
   { id: 'plant', icon: '🪴', c: '#ff8a5c', text: '¡Rompe la maceta!', on: 'break', arg: ['plant'], room: 'salon' },
   { id: 'pee', icon: '💦', c: '#7a5cff', text: '¡Hazte pipí en la alfombra!', on: 'puddle', spot: 'rug', room: 'salon' },
   { id: 'book', icon: '📚', c: '#e5484d', text: '¡Rompe un libro!', on: 'break', arg: ['books', 'openbook'], room: 'salon' },
   { id: 'bed', icon: '🛏️', c: '#3d8bfd', text: '¡Muerde la cama de mamá!', on: 'rip', arg: ['bed'], spot: 'bigbed', room: 'cuarto' },
   { id: 'vase', icon: '🏺', c: '#35b88f', text: '¡Haz añicos el jarrón!', on: 'break', arg: ['vase'], room: 'salon' },
+  { id: 'flowers', icon: '🌷', c: '#7a5cff', text: '¡Arranca las flores!', on: 'knock', arg: ['flowers'], n: 3, room: 'jardin' },
   { id: 'hat', icon: '🎩', c: '#ff6fa3', text: '¡Disfrázate con un sombrero, que no te reconozcan!', on: 'wear', arg: ['hat'] },
   { id: 'pan', icon: '🍳', c: '#ffb020', text: '¡Haz ruido! ¡Tira la sartén!', on: 'knock', arg: ['pan'], room: 'cocina' },
   { id: 'plush', icon: '🦄', c: '#9b5de5', text: '¡Destroza el unicornio!', on: 'break', arg: ['unicorn'], room: 'cuarto' },
@@ -27,7 +31,7 @@ const zeros = () => M.map(() => 0);
 export const validBadges = (b) => b && [b.times, b.part].every(a => Array.isArray(a) && a.length === M.length && a.every(n => Number.isInteger(n) && n >= 0)) && M[b.now]
   ? b : { times: zeros(), part: zeros(), now: 0 }; // times: veces ganada; part: a medias; now: la que pide
 
-export function createBadges({ state, save, things, restore, showRoom, getRoom, getMode, openTab, spot, floorAhead, pointAt, focus, mischief, care, parrot, celebrate }) {
+export function createBadges({ state, save, things, restore, showRoom, getRoom, getMode, openTab, garden, spot, floorAhead, pointAt, focus, mischief, care, parrot, celebrate }) {
   const S = state.badges;
   const $ = (s) => document.querySelector(s);
   const banner = $('#mission'), toes = [...document.querySelectorAll('#paw .toe')];
@@ -47,7 +51,7 @@ export function createBadges({ state, save, things, restore, showRoom, getRoom, 
     banner.classList.add('talk'); clearTimeout(talk.t);
     talk.t = setTimeout(() => banner.classList.remove('talk'), sec * 1000);
   }
-  function drawIcon(el, m) { const drawn = m.icon === 'cushion'; el.textContent = drawn ? '' : m.icon; el.classList.toggle('cushion', drawn); } // no hay emoji de cojín
+  function drawIcon(el, m) { const drawn = ['cushion', 'gnome'].includes(m.icon); el.textContent = drawn ? '' : m.icon; ['cushion', 'gnome'].forEach(k => el.classList.toggle(k, m.icon === k)); } // no hay emoji de cojín ni de gnomo
   function drawMedal(el, m) { el.style.setProperty('--c', m.c); drawIcon(el.querySelector('i'), m); }
 
   function render() {
@@ -65,8 +69,14 @@ export function createBadges({ state, save, things, restore, showRoom, getRoom, 
     if (m.on === 'break' || m.on === 'pop' || m.id === 'pan') {
       const all = things.filter(t => m.arg.includes(t.def.k));
       const ok = m.on === 'break' ? ['rest', 'down', 'fly'] : ['rest'];
-      if (!all.some(t => t.room < 4 && ok.includes(t.state))) restore(all[0]);
+      if (!all.some(t => t.roomId !== 'armario' && ok.includes(t.state))) restore(all[0]);
     }
+    if (m.id === 'flowers') {
+      const all = things.filter(t => m.arg.includes(t.def.k)), left = need(m) - S.part[M.indexOf(m)];
+      for (const t of all) if (all.filter(x => x.state === 'rest').length < left && t.state !== 'rest') restore(t);
+    }
+    if (m.on === 'glass') garden.mend();
+    if (m.on === 'dig') garden.refill();
     if (m.id === 'knock') {
       const spare = things.filter(t => t.state !== 'rest' && t.room < 4);
       for (let have = things.filter(t => t.room < 4 && t.state === 'rest').length; have < need(m) + 3 && spare.length; have++) restore(spare.pop());
@@ -136,19 +146,26 @@ export function createBadges({ state, save, things, restore, showRoom, getRoom, 
   }
 
   function target(m) {
+    if (m.room === 'jardin' && !garden.isOpen()) return spot('glass');
     if (m.spot) return spot(m.spot);
     if (m.on === 'mud') return floorAhead();
-    const here = (t) => t.roomId === getRoom() && t.g.visible;
+    const here = (t) => t.roomId === getRoom() && t.g.visible && (m.on === 'break' || t.state === 'rest');
     const t = m.arg ? things.find(t => m.arg.includes(t.def.k) && here(t)) : things.find(t => t.state === 'rest' && here(t));
-    return t && t.g.position;
+    if (!t) return null;
+    const p = t.g.position.clone(); // la manita, justo encima
+    if (t.state === 'rest') p.add(t.centerOff);
+    p.y += .6;
+    return p;
   }
 
   // Tocar el bocadillo, al loro o una medalla que falta: lo repite y lleva hasta allí
   function guide() {
     if (banner.hidden) return;
     const m = M[S.now];
-    sfx.squawk(); talk(m.text);
+    const locked = m.room === 'jardin' && !garden.isOpen();
+    sfx.squawk(); talk(locked ? '¡Primero coge la bola y rompe la puerta de cristal!' : m.text);
     if (mischief.momHere() || (care.activity && care.activity.type === 'pee')) return;
+    if (locked) { showRoom('salon'); pointT = .8; return; }
     prepare(m);
     if (m.on === 'wear') { openTab('hat'); return; }
     if (m.on === 'caught' && mischief.messScore() >= 4) { // ya hay desastre: solo falta mamá
@@ -204,5 +221,5 @@ export function createBadges({ state, save, things, restore, showRoom, getRoom, 
 
   askT = 1.5;
   render();
-  return { emit, update, pickables, start() { started = true; askT = 1.5; render(); } };
+  return { emit, update, pickables, talk, start() { started = true; askT = 1.5; render(); } };
 }

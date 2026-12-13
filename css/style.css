@@ -55,9 +55,9 @@ button { font: inherit; border: 0; cursor: pointer; padding: 0; background: none
 #album { position: fixed; inset: 0; z-index: 32; display: grid; place-items: center; background: rgba(70, 30, 90, .45); }
 #album .page { position: relative; padding: 3.5vmin; border-radius: 5vmin; background: #fff8ee; box-shadow: 0 1.4vmin 0 rgba(0, 0, 0, .15); animation: albumin .35s cubic-bezier(.3, 1.5, .5, 1); }
 @keyframes albumin { from { transform: scale(.5); opacity: 0; } }
-#album .grid { display: grid; grid-template-columns: repeat(4, auto); gap: 2vmin 3vmin; }
+#album .grid { display: grid; grid-template-columns: repeat(5, auto); gap: 2vmin 2.4vmin; }
 #album .grid button { position: relative; display: grid; }
-#album .grid .medal { --s: 16vmin; }
+#album .grid .medal { --s: 14.5vmin; }
 #album .grid button:not(.got) .medal { background: #cbb9d8; }
 #album .grid button:not(.got) .medal i { background: #e9dff1; filter: grayscale(1) brightness(.75) contrast(.8); }
 #album .grid button.now { border-radius: 4vmin; box-shadow: 0 0 0 .8vmin #ffb020; }
@@ -82,6 +82,7 @@ button { font: inherit; border: 0; cursor: pointer; padding: 0; background: none
 @keyframes jaw { 50% { transform: translateY(7px) rotate(-14deg); } }
 #mission.enter { animation: missionin .55s cubic-bezier(.3, 1.5, .5, 1); }
 @keyframes missionin { from { transform: translateX(110%); } }
+.icon.gnome::before, .medal .gnome::before { content: ""; width: 56%; aspect-ratio: .75; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 80'%3E%3Cpath d='M14 80V62h32v18z' fill='%233d8bfd'/%3E%3Ccircle cx='30' cy='44' r='15' fill='%23ffd0ae'/%3E%3Cpath d='M14 46q16 10 32 0 0 22-16 28-16-6-16-28z' fill='%23fff'/%3E%3Cpath d='M30 0 48 38q-18-8-36 0z' fill='%23e5484d'/%3E%3Ccircle cx='24' cy='42' r='2.4'/%3E%3Ccircle cx='36' cy='42' r='2.4'/%3E%3Ccircle cx='30' cy='48' r='4' fill='%23ff9f7a'/%3E%3C/svg%3E") center / contain no-repeat; }
 .icon.cushion::before, .medal .cushion::before { content: ""; width: 62%; aspect-ratio: 1; border-radius: 38%; background: radial-gradient(circle at 50% 50%, #fff 0 9%, #ffd23f 11%); transform: rotate(8deg); box-shadow: inset 0 -.5vmin 0 #f0b400; }
 
 #rooms { position: absolute; left: 50%; bottom: var(--b); transform: translateX(-50%); }
@@ -94,6 +95,7 @@ button { font: inherit; border: 0; cursor: pointer; padding: 0; background: none
 }
 .tool { background: #f3f3f3; border-radius: 50%; width: max(44px, 8vmin); height: max(44px, 8vmin); font-size: max(22px, 4.4vmin); }
 .room-btn.active { transform: translateY(.5vmin) scale(1.08); box-shadow: 0 0 0 .7vmin #fff, 0 0 0 1.3vmin var(--c); }
+.room-btn.locked { filter: grayscale(.8) opacity(.75); }
 .room-btn:active, .tool:active { transform: translateY(.6vmin); }
 .room-btn.hint, .tool.hint { animation: hint .9s 3; }
 @keyframes hint { 30% { transform: scale(1.25) rotate(-8deg); } 60% { transform: scale(1.25) rotate(8deg); } }
@@ -103,6 +105,11 @@ button { font: inherit; border: 0; cursor: pointer; padding: 0; background: none
   filter: drop-shadow(0 0 1.2vmin #ffe066);
   transition: left .8s cubic-bezier(.4, 0, .2, 1), top .8s cubic-bezier(.6, -.6, .4, 1), width .8s, height .8s;
 }
+
+/* Destello al cruzar la puerta del jardín */
+#flash { position: absolute; inset: 0; z-index: 3; background: #fff; opacity: 0; pointer-events: none; }
+#flash.on { animation: flash .5s ease-out; }
+@keyframes flash { from { opacity: 1; } }
 
 /* Panel del armario */
 #wpanel {
