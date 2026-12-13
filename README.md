@@ -8,6 +8,9 @@ con una oreja marrón y una mancha en el ojo que ha perdido **10 huesos** por la
 - **Toca las cosas** de la habitación para que Bizcocho vaya a tirarlas al suelo. ¡Debajo de algunas hay un hueso!
 - **Toca el hueso** que brilla para guardarlo. La huella de arriba lleva la cuenta.
 - **Toca a Bizcocho** para que ladre y dé saltitos. Toca el suelo y va hacia allí, rodeando los muebles.
+- **Botón verde de salto**: corriendo salta hacia delante, y si se pulsa otra vez en el aire da un doble salto con giro.
+- **Subirse a los muebles**: toca el sofá, la cama, la mesa, la encimera o el tejado de la caseta, o salta justo al lado.
+  Por arriba anda y tira lo que se encuentra. Toca el suelo y baja.
 - La cámara le sigue de cerca. **Arrastra el dedo** para mirar alrededor.
 - **Kiko, el loro**, pide trastadas en voz alta y da una **insignia** por cada una. Hay 24: destrozar un cojín, explotar el globo,
   hacerse pipí en la alfombra, que mamá pille a Bizcocho con todo hecho un desastre... Vuela a su percha de la habitación donde esté Bizcocho.
@@ -38,7 +41,7 @@ con una oreja marrón y una mancha en el ojo que ha perdido **10 huesos** por la
 - **Trastadas**: lo que ya está en el suelo, si se vuelve a tocar, Bizcocho lo muerde y lo destroza
   (los jarrones se hacen añicos, los cojines y peluches llenan el suelo de pelusa que vuela al pasar, el papel higiénico lo desenrolla
   por todo el baño, la maceta acaba en un montón de tierra y la comida se la come). También puede
-  morder el sofá y la cama, y si está sucio deja huellas de barro.
+  morder el sofá y la cama (un toque lo sube, el siguiente muerde), y si está sucio deja huellas de barro.
 - 🚗 **Mamá vuelve**: el cochecito de abajo avanza hacia casa y pita cuando está cerca (tocarlo la
   hace venir ya). Al llegar, mamá entra, mira el desastre y reacciona. La tarjeta da estrellas 💥
   según el destrozo (o 😇 si todo está recogido); con 🔄 mamá lo recoge todo y se vuelve a ir.
@@ -65,6 +68,7 @@ Si la tablet no puede mostrar 3D, hay una versión clásica en 2D en `clasico/`.
 - `js/badges.js`: lo que pide Kiko, las insignias y el álbum.
 - `js/garden.js`: el jardín, la puerta de cristal y la bola.
 - `js/toys.js`: piano, nevera, lavadora, lavabo, cama elástica y demás cosas que funcionan.
+- `js/climb.js`: subirse a los muebles y bajar.
 - `js/tasks.js`: los pasos de lo que Bizcocho está haciendo, y cómo se cortan.
 - `js/nav.js`: por dónde puede andar Bizcocho.
 - `js/fluff.js`: la pelusa del suelo.
