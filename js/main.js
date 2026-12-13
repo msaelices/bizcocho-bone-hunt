@@ -982,6 +982,7 @@ function restart() {
 // ---------- Bucle principal ----------
 let last = performance.now();
 let frameAcc = 0, frames = 0;
+let resetFrom = null; // desde cuándo se está pulsando «Partida nueva»
 function resize() {
   const { w, h } = viewport();
   renderer.setSize(w, h, false);
@@ -1035,7 +1036,7 @@ function loop() {
     }
   }
 
-  renderer.render(scene, camera);
+  if (resetFrom == null) renderer.render(scene, camera); // quieto mientras se llena el botón, para que se vea fluido
 
   // calidad adaptable: si va lento, baja la resolución
   frameAcc += dt; frames++;
@@ -1065,16 +1066,31 @@ $('#play').classList.add('ready');
 $('#loading').hidden = true;
 $('#play').addEventListener('click', start);
 // Partida nueva: se mantiene pulsado 2 segundos, para que no la borren sin querer. Solo se conserva el sonido.
-let resetT = 0;
-const resetBtn = $('#reset');
-resetBtn.addEventListener('pointerdown', () => {
-  clearTimeout(resetT); resetBtn.classList.add('holding');
-  resetT = setTimeout(() => {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ found: [], muted: state.muted })); } catch (e) {}
-    location.reload();
-  }, 2000);
+const HOLD_RESET = 2000;
+const resetBtn = $('#reset'), resetText = resetBtn.querySelector('small');
+let resetTimer = 0;
+function holdReset() {
+  const k = Math.min(1, (performance.now() - resetFrom) / HOLD_RESET);
+  resetBtn.querySelector('i').style.width = k * 100 + '%';
+  if (k < 1) return;
+  clearInterval(resetTimer);
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ found: [], muted: state.muted })); } catch (e) {}
+  location.reload();
+}
+function releaseReset() {
+  if (resetFrom == null) return;
+  clearInterval(resetTimer); resetFrom = null;
+  resetBtn.querySelector('i').style.width = 0;
+  resetText.textContent = 'Mantén pulsado 2 segundos';
+}
+resetBtn.addEventListener('pointerdown', (ev) => {
+  if (resetFrom != null) return;
+  try { resetBtn.setPointerCapture(ev.pointerId); } catch (e) {} // aunque el dedo se mueva un poco
+  resetFrom = performance.now(); resetText.textContent = 'Sigue pulsando…';
+  resetTimer = setInterval(holdReset, 40);
 });
-['pointerup', 'pointerleave', 'pointercancel'].forEach(e => resetBtn.addEventListener(e, () => { clearTimeout(resetT); resetBtn.classList.remove('holding'); }));
+resetBtn.addEventListener('touchstart', (ev) => ev.preventDefault(), { passive: false }); // sin menús ni lupa al mantener el dedo
+['pointerup', 'pointercancel'].forEach(e => resetBtn.addEventListener(e, releaseReset));
 $('#again').addEventListener('click', restart);
 document.querySelectorAll('.room-btn').forEach(b => b.addEventListener('pointerdown', () => {
   audio();

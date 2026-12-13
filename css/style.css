@@ -171,8 +171,7 @@ button { font: inherit; border: 0; cursor: pointer; padding: 0; background: none
   padding: 1.4vmin 3vmin; border-radius: 3vmin; background: rgba(255, 255, 255, .85); color: #8b3a62; font-size: max(14px, 2.6vmin); touch-action: none;
 }
 #reset b, #reset small { display: block; position: relative; pointer-events: none; }
-#reset::before { content: ""; position: absolute; inset: 0; background: #ffb3c8; transform: scaleX(0); transform-origin: left; transition: transform .2s; }
-#reset.holding::before { transform: scaleX(1); transition: transform 2s linear; }
+#reset i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #ff7fa5; }
 @media (orientation: portrait) { #reset { left: 50%; transform: translateX(-50%); bottom: max(2vmin, env(safe-area-inset-bottom)); } #intro { padding-bottom: max(96px, 20vmin); } }
 @keyframes pulse { 50% { scale: 1.08; } }
 @media (prefers-reduced-motion: reduce) { .bigbtn.ready, .room-btn.hint { animation: none; } }
