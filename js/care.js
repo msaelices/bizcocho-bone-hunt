@@ -536,5 +536,8 @@ export function createCare(ctx) {
     for (let i = puddles.length - 1; i >= 0; i--) if (ri == null || puddles[i].room === ri) { scene.remove(puddles[i].g); puddles.splice(i, 1); }
   }
 
-  return { get night() { return ctx.nightK || 0; }, peeAt, pointAt, puddleCount, clearPuddles, update, pickables, interrupt, busy, rub, rubEnd, throwBall, wake, scrub, onRoomChange, reset, get activity() { return act; } };
+  // la aspiradora friega los charcos por los que pasa
+  function mop(p, r) { puddles.forEach(q => { if (!q.cleaning && q !== (act && act.puddle) && Math.hypot(q.g.position.x - p.x, q.g.position.z - p.z) < r) q.cleaning = .01; }); }
+
+  return { mop, get night() { return ctx.nightK || 0; }, peeAt, pointAt, puddleCount, clearPuddles, update, pickables, interrupt, busy, rub, rubEnd, throwBall, wake, scrub, onRoomChange, reset, get activity() { return act; } };
 }

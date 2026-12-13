@@ -30,6 +30,7 @@ const M = [
   { id: 'fridge', icon: '🧀', c: '#3d8bfd', text: '¡Asalta la nevera!', on: 'fridge', spot: 'fridge', room: 'cocina' },
   { id: 'washer', icon: '🫧', c: '#ff6fa3', text: '¡Pon la lavadora y llena la cocina de espuma!', on: 'washer', spot: 'washer', room: 'cocina' },
   { id: 'birds', icon: '🐦', c: '#ffb020', text: '¡Asusta a los pájaros del jardín!', on: 'birds', spot: 'birds', room: 'jardin' },
+  { id: 'robot', icon: '🤖', c: '#35b88f', text: '¡Súbete a la aspiradora!', on: 'robot', spot: 'robot', room: 'salon' },
   { id: 'pit', icon: '🔴', c: '#ff8a5c', text: '¡Tírate a la piscina de bolas!', on: 'pit', spot: 'pit', room: 'juegos' },
   { id: 'tower', icon: '🧱', c: '#7a5cff', text: '¡Derriba la torre de bloques!', on: 'knock', arg: ['tower'], room: 'juegos' },
   { id: 'tv', icon: '📺', c: '#3d8bfd', text: '¡Rompe la tele!', on: 'break', arg: ['tv'], room: 'salon' },

@@ -44,6 +44,15 @@ export function createFluff({ scene, dog, cxOf }) {
     flakes.length = 0; flakes.push(...keep); next = 0; dirty = true;
   }
 
+  // la aspiradora se traga los copos que tiene debajo; devuelve cuántos
+  function suck(p, r) {
+    let n = 0;
+    for (let i = flakes.length - 1; i >= 0; i--) { const f = flakes[i]; if (f.p.y < .4 && Math.hypot(f.p.x - p.x, f.p.z - p.z) < r) { flakes.splice(i, 1); n++; } }
+    if (n) { next = 0; dirty = true; }
+    return n;
+  }
+  const find = (room) => flakes.filter(f => f.room === room && f.rest);
+
   function update(dt) {
     const dp = dog.root.position;
     for (const f of flakes) {
@@ -72,5 +81,5 @@ export function createFluff({ scene, dog, cxOf }) {
     flakes.forEach((f, i) => { d.position.copy(f.p); d.rotation.copy(f.r); d.scale.setScalar(f.s); d.updateMatrix(); m.setMatrixAt(i, d.matrix); });
     m.instanceMatrix.needsUpdate = true;
   }
-  return { burst, clear, update, get count() { return flakes.length; } };
+  return { burst, clear, suck, find, update, get count() { return flakes.length; } };
 }

@@ -331,6 +331,16 @@ export function createMischief(ctx) {
     }
     for (let i = pieces.length - 1; i >= 0; i--) if (ri == null || pieces[i].room === ri) { pieces[i].m.removeFromParent(); pieces.splice(i, 1); }
   }
+  // ---------- La aspiradora: se lleva pelusa, migas y huellas, pero la trastada ya está hecha ----------
+  const crumb = (p) => p.rest && p.r < .16;
+  function vacuum(p, r) {
+    let n = fluff.suck(p, r);
+    for (let i = pieces.length - 1; i >= 0; i--) { const q = pieces[i]; if (crumb(q) && Math.hypot(q.m.position.x - p.x, q.m.position.z - p.z) < r) { q.m.removeFromParent(); pieces.splice(i, 1); n++; } }
+    for (let i = mess.length - 1; i >= 0; i--) { const m = mess[i], g = m.pts < 1 && m.objs[0]; if (g && Math.hypot(g.position.x - p.x, g.position.z - p.z) < r) { g.removeFromParent(); mess.splice(i, 1); n++; } }
+    return n;
+  }
+  const dirtAt = (room) => [...fluff.find(room).map(f => f.p), ...pieces.filter(p => p.room === room && crumb(p)).map(p => p.m.position), ...mess.filter(m => m.room === room && m.pts < 1 && m.objs[0]).map(m => m.objs[0].position)];
+
   function messScore() {
     let s = mess.reduce((a, m) => a + m.pts, 0);
     s += things.filter(t => t.state === 'down' || t.state === 'fly').length;
@@ -522,7 +532,7 @@ export function createMischief(ctx) {
   function reset() { tidy(null); sofaRips = bedRips = 0; mom.timeLeft = MOM_TIME; }
 
   return {
-    update, chew, shards, toss, mess: addMess, smash, tidy, reset, messScore,
+    update, vacuum, dirtAt, chew, shards, toss, mess: addMess, smash, tidy, reset, messScore,
     mend: () => { if (sofaRips >= 4) sofaRips = 0; if (bedRips >= 4) bedRips = 0; },
     busy: () => busyT > 0 || !!paper,
     rip: ripFurniture, canRip: (kind) => (kind === 'sofa' ? sofaRips : bedRips) < 4,

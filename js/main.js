@@ -17,6 +17,7 @@ import { createGarden } from './garden.js';
 import { createClimb } from './climb.js';
 import { createToys } from './toys.js';
 import { createBallPit } from './ballpit.js';
+import { createRobot } from './robot.js';
 import { createBadges, validBadges } from './badges.js';
 
 const TOTAL_BONES = 10;
@@ -682,7 +683,7 @@ function petDog() {
 }
 
 // ---------- Cámara ----------
-let care = null, mischief = null, badges = null, garden = null, tasks = null, toys = null, climb = null, pit = null;
+let care = null, mischief = null, badges = null, garden = null, tasks = null, toys = null, climb = null, pit = null, robot = null;
 const busyHere = () => tasks.busy() || garden.busy() || climb.busy();
 function emit(on, arg) { if (badges) badges.emit(on, arg); }
 let current = 0;
@@ -864,6 +865,7 @@ toys = createToys({
 });
 
 pit = createBallPit({ scene, dog, nav, cxOf, roomIndex, tasks, burst, hearts, emit, state });
+robot = createRobot({ scene, dog, cxOf, nav, HOUSE, roomAt, dogRoom, legs, things, tasks, care, mischief, burst, emojis, hearts, emit, bones });
 
 climb = createClimb({
   dog, nav, cxOf, roomIndex, dogRoom, things, knock, tasks, care, burst, clearErrands,
@@ -879,7 +881,7 @@ badges = createBadges({
   openTab: (slot) => { wardrobeTab = slot; showRoom('armario'); },
   spot: (k) => k === 'rug' ? new THREE.Vector3(-1.3, 0, .8) : k === 'glass' ? garden.hintSpot() : k === 'dig' ? garden.digSpot()
     : ['piano', 'fridge', 'washer', 'birds'].includes(k) ? toys.spot(k)
-    : k === 'pit' ? pit.spot()
+    : k === 'pit' ? pit.spot() : k === 'robot' ? (robot.come(current), robot.spot())
     : furnitureSpot(),
   floorAhead: () => { const cx = cxOf(current); return new THREE.Vector3(cx + (dog.root.position.x > cx ? -2.5 : 2.5), .3, 1.5); },
   celebrate: () => { sfx.fanfare(); startConfetti(); dog.happy(3); },
@@ -961,6 +963,7 @@ renderer.domElement.addEventListener('pointerdown', (ev) => {
       garden.pickables(ri).forEach(c => add(c));
       toys.pickables(ri).forEach(c => add(c));
       pit.pickables(ri).forEach(c => add(c));
+      robot.pickables(ri).forEach(c => add(c));
       bones.filter(b => b.room === ri && see(b.holder.position)).forEach(b => consider(b.holder.position, .6, 'bone', b, 1.5));
       things.filter(t => t.room === ri && t.g.visible && t.state !== 'gone').forEach(t => { const c = thingCenter(t, new THREE.Vector3()); if (see(c)) consider(c, t.radius, 'thing', t, .9); }); // por delante de la bañera y los muebles grandes
       care.pickables(ri).forEach(c => add(c, .2));
@@ -1086,6 +1089,7 @@ function loop() {
   tasks.update(dt);
   toys.update(dt);
   pit.update(dt);
+  robot.update(dt);
   climb.update(dt);
   sunbeams.update(dt, dog.root.position.x, dogRoom() === GARDEN ? 0 : 1 - (care.night || 0));
   flames.forEach((f, j) => f.children.forEach((c, i) => { const w = Math.sin(now / 90 + i * 2.1 + j) * .5 + Math.sin(now / 53 + i) * .5; c.scale.set(1 + w * .12, 1 + w * .28, 1); c.position.x += (-.33 + i * .11 + w * .02 - c.position.x) * .5; }));
