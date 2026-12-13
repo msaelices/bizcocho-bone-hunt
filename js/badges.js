@@ -1,0 +1,208 @@
+// Insignias: Kiko, el loro, pide trastadas y da una medalla por cada una.
+// Cualquier trastada de la lista vale aunque no sea la que pide ahora. En el álbum, las que
+// faltan salen en sombra: al tocar una, Kiko la pide y enseña dónde es.
+import { sfx, say } from './audio.js';
+
+// on: suceso que la cumple; arg: detalle(s) del suceso; n: cuántas veces; room: dónde; spot: qué señalar
+const M = [
+  { id: 'cushion', icon: 'cushion', c: '#ff6fa3', text: '¡Destroza un cojín!', on: 'break', arg: ['cushion'], room: 'salon' },
+  { id: 'knock', icon: '🧸', c: '#3d8bfd', text: '¡Tira cinco cosas al suelo!', on: 'knock', n: 5 },
+  { id: 'cake', icon: '🎂', c: '#9b5de5', text: '¡Cómete la tarta!', on: 'break', arg: ['cake'], room: 'cocina' },
+  { id: 'sofa', icon: '🛋️', c: '#35b88f', text: '¡Muerde el sofá!', on: 'rip', arg: ['sofa'], spot: 'sofa', room: 'salon' },
+  { id: 'paper', icon: '🧻', c: '#2bb5c0', text: '¡Desenrolla el papel del baño!', on: 'break', arg: ['paper'], room: 'bano' },
+  { id: 'balloon', icon: '🎈', c: '#ffb020', text: '¡Explota el globo!', on: 'pop', arg: ['balloon'], room: 'salon' },
+  { id: 'plant', icon: '🪴', c: '#ff8a5c', text: '¡Rompe la maceta!', on: 'break', arg: ['plant'], room: 'salon' },
+  { id: 'pee', icon: '💦', c: '#7a5cff', text: '¡Hazte pipí en la alfombra!', on: 'puddle', spot: 'rug', room: 'salon' },
+  { id: 'book', icon: '📚', c: '#e5484d', text: '¡Rompe un libro!', on: 'break', arg: ['books', 'openbook'], room: 'salon' },
+  { id: 'bed', icon: '🛏️', c: '#3d8bfd', text: '¡Muerde la cama de mamá!', on: 'rip', arg: ['bed'], spot: 'bigbed', room: 'cuarto' },
+  { id: 'vase', icon: '🏺', c: '#35b88f', text: '¡Haz añicos el jarrón!', on: 'break', arg: ['vase'], room: 'salon' },
+  { id: 'hat', icon: '🎩', c: '#ff6fa3', text: '¡Disfrázate con un sombrero, que no te reconozcan!', on: 'wear', arg: ['hat'] },
+  { id: 'pan', icon: '🍳', c: '#ffb020', text: '¡Haz ruido! ¡Tira la sartén!', on: 'knock', arg: ['pan'], room: 'cocina' },
+  { id: 'plush', icon: '🦄', c: '#9b5de5', text: '¡Destroza el unicornio!', on: 'break', arg: ['unicorn'], room: 'cuarto' },
+  { id: 'mud', icon: '🐾', c: '#a8703f', text: '¡Corre y deja huellas de barro!', on: 'mud', n: 8 },
+  { id: 'caught', icon: '😱', c: '#e5484d', text: '¡Haz un desastre y que te pille mamá!', on: 'caught' },
+];
+const CHEERS = ['¡Ja, ja, ja! ¡Qué travieso!', '¡Menudo lío! ¡Me encanta!', '¡Toma insignia, granuja!', '¡Así se hace, Bizcocho!', '¡Qué desastre más bonito!'];
+const zeros = () => M.map(() => 0);
+export const validBadges = (b) => b && [b.times, b.part].every(a => Array.isArray(a) && a.length === M.length && a.every(n => Number.isInteger(n) && n >= 0)) && M[b.now]
+  ? b : { times: zeros(), part: zeros(), now: 0 }; // times: veces ganada; part: a medias; now: la que pide
+
+export function createBadges({ state, save, things, restore, showRoom, getRoom, getMode, openTab, spot, floorAhead, pointAt, focus, mischief, care, parrot, celebrate }) {
+  const S = state.badges;
+  const $ = (s) => document.querySelector(s);
+  const banner = $('#mission'), toes = [...document.querySelectorAll('#paw .toe')];
+  const button = $('#badges'), album = $('#album'), card = $('#newbadge');
+  const need = (m) => m.n || 1;
+  const round = () => Math.min(...S.times);      // al ganarlas todas, se pueden volver a ganar
+  const isOpen = (i) => S.times[i] === round();
+  const total = () => S.times.reduce((a, b) => a + b, 0);
+  const won = [];         // recién ganadas, a la espera de enseñarlas
+  let seen = total();     // las que ya se han enseñado
+  let cardT = 0, askT = 0, pointT = 0, party = false, started = false, greeted = false;
+
+  function talk(text) {
+    say(text, { pitch: 1.9, rate: 1.12 });
+    const sec = .6 + text.length * .07;
+    parrot.talk(sec);
+    banner.classList.add('talk'); clearTimeout(talk.t);
+    talk.t = setTimeout(() => banner.classList.remove('talk'), sec * 1000);
+  }
+  function drawIcon(el, m) { const drawn = m.icon === 'cushion'; el.textContent = drawn ? '' : m.icon; el.classList.toggle('cushion', drawn); } // no hay emoji de cojín
+  function drawMedal(el, m) { el.style.setProperty('--c', m.c); drawIcon(el.querySelector('i'), m); }
+
+  function render() {
+    const lit = party ? 4 : seen % 4, m = M[S.now];
+    toes.forEach((t, i) => t.classList.toggle('done', i < lit));
+    button.querySelector('b').textContent = seen;
+    banner.hidden = askT > 0 || cardT > 0 || won.length > 0;
+    drawIcon(banner.querySelector('.icon'), m);
+    banner.querySelector('.text').textContent = m.text;
+    banner.querySelector('.count').textContent = need(m) > 1 ? `${S.part[S.now]}/${need(m)}` : '';
+  }
+
+  // Que siempre se pueda cumplir: repara lo que ya esté roto
+  function prepare(m) {
+    if (m.on === 'break' || m.on === 'pop' || m.id === 'pan') {
+      const all = things.filter(t => m.arg.includes(t.def.k));
+      const ok = m.on === 'break' ? ['rest', 'down', 'fly'] : ['rest'];
+      if (!all.some(t => t.room < 4 && ok.includes(t.state))) restore(all[0]);
+    }
+    if (m.id === 'knock') {
+      const spare = things.filter(t => t.state !== 'rest' && t.room < 4);
+      for (let have = things.filter(t => t.room < 4 && t.state === 'rest').length; have < need(m) + 3 && spare.length; have++) restore(spare.pop());
+    }
+    if (m.on === 'rip') mischief.mend();
+    if (m.on === 'mud') state.needs.dirt = Math.max(state.needs.dirt, .8);
+  }
+
+  function emit(on, arg) {
+    let hit = false;
+    M.forEach((m, i) => {
+      if (m.on !== on || (m.arg && !m.arg.includes(arg)) || !isOpen(i) || won.includes(i)) return;
+      hit = true;
+      if (++S.part[i] >= need(m)) won.push(i);
+    });
+    if (!hit) return;
+    won.forEach(i => { if (S.part[i]) { S.part[i] = 0; S.times[i]++; } });
+    save(); render();
+  }
+
+  // ---------- Nueva insignia ----------
+  function award(i) {
+    cardT = 2.8;
+    seen++;
+    party = seen % 4 === 0;
+    closeAlbum();
+    drawMedal(card.querySelector('.medal'), M[i]);
+    card.className = ''; card.hidden = false;
+    sfx.praise(); sfx.squawk();
+    parrot.dance(2.6);
+    talk(seen % M.length === 0 ? '¡Todas las insignias! ¡Eres el perrito más travieso del mundo!' : CHEERS[Math.floor(Math.random() * CHEERS.length)]);
+    render();
+    if (party) celebrate();
+    const toe = toes[(seen - 1) % 4];
+    toe.classList.remove('pop'); void toe.getBoundingClientRect(); toe.classList.add('pop');
+  }
+  function stepCard(dt) {
+    const before = cardT;
+    cardT -= dt;
+    if (before > .6 && cardT <= .6) { // la medalla vuela al álbum
+      const a = card.querySelector('.medal').getBoundingClientRect(), b = button.getBoundingClientRect();
+      card.style.setProperty('--dx', b.left + b.width / 2 - a.left - a.width / 2 + 'px');
+      card.style.setProperty('--dy', b.top + b.height / 2 - a.top - a.height / 2 + 'px');
+      card.className = 'fly';
+    }
+    if (cardT > 0) return;
+    card.hidden = true;
+    button.classList.remove('pop'); void button.offsetWidth; button.classList.add('pop');
+    sfx.pop();
+    if (won.length) return;
+    if (!isOpen(S.now)) { S.now = M.findIndex((m, i) => isOpen(i)); save(); askT = party ? 2.5 : 1; }
+    else if (party) askT = 2.5;
+    render();
+  }
+
+  // ---------- Kiko pide ----------
+  function ask() {
+    const m = M[S.now];
+    askT = 0; party = false;
+    prepare(m);
+    render();
+    banner.classList.remove('enter'); void banner.offsetWidth; banner.classList.add('enter');
+    sfx.squawk();
+    talk(m.text);
+    if (!greeted && getMode() === 'room') focus(parrot.center(), 2.4); // la primera vez, que se vea quién habla
+    greeted = true;
+  }
+
+  function target(m) {
+    if (m.spot) return spot(m.spot);
+    if (m.on === 'mud') return floorAhead();
+    const here = (t) => t.roomId === getRoom() && t.g.visible;
+    const t = m.arg ? things.find(t => m.arg.includes(t.def.k) && here(t)) : things.find(t => t.state === 'rest' && here(t));
+    return t && t.g.position;
+  }
+
+  // Tocar el bocadillo, al loro o una medalla que falta: lo repite y lleva hasta allí
+  function guide() {
+    if (banner.hidden) return;
+    const m = M[S.now];
+    sfx.squawk(); talk(m.text);
+    if (mischief.momHere() || (care.activity && care.activity.type === 'pee')) return;
+    prepare(m);
+    if (m.on === 'wear') { openTab('hat'); return; }
+    if (m.on === 'caught' && mischief.messScore() >= 4) { // ya hay desastre: solo falta mamá
+      const car = $('#momtrack'); car.classList.remove('hint'); void car.offsetWidth; car.classList.add('hint');
+      return;
+    }
+    if (m.room && (getRoom() !== m.room || getMode() !== 'room')) showRoom(m.room);
+    else if (getMode() !== 'room') showRoom('salon');
+    pointT = .8;
+  }
+  banner.addEventListener('click', guide);
+
+  // ---------- Álbum ----------
+  const cells = M.map((m, i) => {
+    const b = document.createElement('button');
+    b.innerHTML = '<span class="medal"><i></i></span><b></b>';
+    b.setAttribute('aria-label', m.text);
+    drawMedal(b.querySelector('.medal'), m);
+    b.addEventListener('click', () => {
+      if (!isOpen(i) || banner.hidden) { sfx.pop(); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); return; }
+      S.now = i; save(); render();
+      closeAlbum(); guide();
+    });
+    album.querySelector('.grid').append(b);
+    return b;
+  });
+  function openAlbum() {
+    cells.forEach((b, i) => {
+      b.classList.toggle('got', S.times[i] > 0);
+      b.classList.toggle('now', i === S.now && isOpen(i));
+      b.querySelector('b').textContent = S.times[i] > 1 ? '×' + S.times[i] : '';
+    });
+    album.hidden = false; sfx.pop();
+  }
+  function closeAlbum() { album.hidden = true; }
+  button.addEventListener('click', () => { if (!mischief.momHere()) album.hidden ? openAlbum() : closeAlbum(); });
+  album.addEventListener('click', (ev) => { if (ev.target === album || ev.target.closest('.close')) closeAlbum(); });
+
+  function update(dt) {
+    if (!started || (getMode() !== 'room' && getMode() !== 'wardrobe') || mischief.momHere()) { closeAlbum(); return; }
+    if (cardT > 0) { stepCard(dt); return; }
+    if (won.length) { award(won.shift()); return; }
+    if (pointT > 0 && (pointT -= dt) <= 0 && getMode() === 'room') { const p = target(M[S.now]); if (p) pointAt(p, 7); } // da tiempo a tocarlo
+    if (askT > 0 && (askT -= dt) <= 0) ask();
+  }
+
+  // Lo que se puede tocar solo mientras Kiko lo pide
+  function pickables(room) {
+    const list = [{ c: parrot.center(), r: .55, bias: .5, tap: guide }];
+    if (M[S.now].id === 'pee' && !banner.hidden && room === 'salon') list.push({ c: spot('rug'), r: .9, bias: -1, tap: () => care.peeAt(spot('rug')) });
+    return list;
+  }
+
+  askT = 1.5;
+  render();
+  return { emit, update, pickables, start() { started = true; askT = 1.5; render(); } };
+}

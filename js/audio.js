@@ -3,11 +3,11 @@ let ac = null;
 let muted = false;
 export function setMuted(m) { muted = m; if (m) try { speechSynthesis.cancel(); } catch (e) {} }
 // Voz del navegador, en español
-export function say(text) {
+export function say(text, { pitch = 1.3, rate = .95 } = {}) {
   if (muted) return;
   try {
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'es-ES'; u.pitch = 1.3; u.rate = .95;
+    u.lang = 'es-ES'; u.pitch = pitch; u.rate = rate;
     speechSynthesis.cancel(); speechSynthesis.speak(u);
   } catch (e) {}
 }
@@ -66,5 +66,6 @@ export const sfx = {
   keys() { for (let i = 0; i < 7; i++) tone(3000 + Math.random() * 2500, .06, 'triangle', .05, null, i * .05); },
   magic() { [523, 659, 784, 1047, 1319, 1568, 2093].forEach((f, i) => tone(f, .25, 'sine', .12, null, i * .06)); },
   tear() { for (let i = 0; i < 5; i++) noise(.08, .25, i * .09, 2500 + Math.random() * 1500); },
+  squawk() { tone(1100, .12, 'sawtooth', .06, 1900); tone(1700, .2, 'sawtooth', .06, 800, .13); noise(.12, .12, .1, 2600); },
   fanfare() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, .3, 'triangle', .22, null, i * .16)); },
 };

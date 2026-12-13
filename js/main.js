@@ -8,7 +8,8 @@ import { createNav } from './nav.js';
 import { sfx, audio, setMuted } from './audio.js';
 import { createCare, DEFAULT_NEEDS } from './care.js';
 import { createMischief } from './mischief.js';
-import { createMissions, DEFAULT_MISSIONS } from './missions.js';
+import { createParrot } from './parrot.js';
+import { createBadges, validBadges } from './badges.js';
 
 const TOTAL_BONES = 10;
 const SAVE_KEY = 'bizcocho3d-v1';
@@ -21,11 +22,10 @@ const DEFAULT_OUTFIT = { hat: 'none', glasses: 'none', neck: 'collar', body: 'no
 const state = (() => {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (s && Array.isArray(s.found)) return { found: s.found, outfit: { ...DEFAULT_OUTFIT, ...s.outfit }, muted: !!s.muted, needs: { ...DEFAULT_NEEDS, ...s.needs }, missions: validMissions(s.missions) };
+    if (s && Array.isArray(s.found)) return { found: s.found, outfit: { ...DEFAULT_OUTFIT, ...s.outfit }, muted: !!s.muted, needs: { ...DEFAULT_NEEDS, ...s.needs }, badges: validBadges(s.badges) };
   } catch (e) {}
-  return { found: [], outfit: { ...DEFAULT_OUTFIT }, muted: false, needs: { ...DEFAULT_NEEDS }, missions: validMissions() };
+  return { found: [], outfit: { ...DEFAULT_OUTFIT }, muted: false, needs: { ...DEFAULT_NEEDS }, badges: validBadges() };
 })();
-function validMissions(m) { return m && Number.isInteger(m.set) && Array.isArray(m.got) && m.got.length === 4 ? m : structuredClone(DEFAULT_MISSIONS); }
 const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {} };
 setMuted(state.muted);
 
@@ -216,7 +216,7 @@ function spawnThings() {
       const center = box3.getCenter(new THREE.Vector3());
       const size = box3.getSize(new THREE.Vector3());
       things.push({
-        g, def, room: ri,
+        g, def, room: ri, roomId: room.id,
         home: { pos: g.position.clone(), quat: g.quaternion.clone() },
         centerOff: center.sub(g.position),
         radius: Math.max(.42, Math.max(size.x, size.y, size.z) * .62),
@@ -260,7 +260,7 @@ function stepThing(t, dt) {
     t.g.rotation.z = Math.sin(t.t * 5) * .15;
     if (t.t > 1.3) {
       thingCenter(t, v3); burst(v3, 22, ['#ff3d6e', '#ffd23f', '#ffffff']);
-      sfx.balloon();
+      sfx.balloon(); emit('pop', t.def.k);
       t.g.visible = false; t.state = 'gone';
     }
     return;
@@ -576,13 +576,13 @@ function stepAside(dt) {
   if (best) walkDog(best, 2.6);
 }
 function petDog() {
-  sfx.bark(); dog.happy(1.6); emit('pet');
+  sfx.bark(); dog.happy(1.6);
   hearts(v3.copy(dog.root.position).add(new THREE.Vector3(0, 2 * DOG_SCALE, 0)));
 }
 
 // ---------- Cámara ----------
-let care = null, mischief = null, missions = null;
-function emit(on, arg) { if (missions) missions.emit(on, arg); }
+let care = null, mischief = null, badges = null;
+function emit(on, arg) { if (badges) badges.emit(on, arg); }
 let current = 0;
 let mode = 'intro'; // intro | room | wardrobe | win
 const camPos = new THREE.Vector3(), camTarget = new THREE.Vector3();
@@ -729,13 +729,14 @@ mischief = createMischief({
   getMode: () => mode, getCurrent: () => current, showRoom, tidyRoom: (i) => tidy(i), emit,
 });
 
-missions = createMissions({
-  state, save, things, restore, showRoom, mischief, care, pointAt: care.pointAt,
+const parrot = createParrot({ scene, nav, cxOf, rooms: ROOMS, dog });
+badges = createBadges({
+  state, save, things, restore, showRoom, mischief, care, parrot, focus, pointAt: care.pointAt,
   getRoom: () => ROOMS[current] && ROOMS[current].id, getMode: () => mode,
   openTab: (slot) => { wardrobeTab = slot; showRoom('armario'); },
-  spot: (k) => k === 'dog' ? dog.root.position.clone().add(new THREE.Vector3(0, 1.2, 0))
-    : k === 'sofa' ? new THREE.Vector3(dog.root.position.x > 2.3 ? 1.5 : 3.1, 1.2, -2.6) // el lado que no tapa Bizcocho
-      : care.spot(k),
+  spot: (k) => k === 'rug' ? new THREE.Vector3(-1.3, 0, .8)
+    : new THREE.Vector3(cxOf(current) + (dog.root.position.x - cxOf(current) > 2.3 ? 1.5 : 3.1), 1.2, -2.6), // sofá o cama: el lado que no tapa Bizcocho
+  floorAhead: () => { const cx = cxOf(current); return new THREE.Vector3(cx + (dog.root.position.x > cx ? -2.5 : 2.5), .3, 1.5); },
   celebrate: () => { sfx.fanfare(); startConfetti(); dog.happy(3); },
 });
 
@@ -768,6 +769,7 @@ renderer.domElement.addEventListener('pointerdown', (ev) => {
     bones.filter(b => b.room === current).forEach(b => consider(b.holder.position, .6, 'bone', b, 1.5));
     things.filter(t => t.room === current && t.g.visible && t.state !== 'gone').forEach(t => consider(thingCenter(t, new THREE.Vector3()), t.radius, 'thing', t, .9)); // por delante de la bañera y los muebles grandes
     care.pickables(current).forEach(c => consider(c.c, c.r, 'care', c, .2));
+    badges.pickables(ROOMS[current].id).forEach(c => consider(c.c, c.r, 'care', c, c.bias));
   }
   consider(v3.copy(dog.root.position).add(new THREE.Vector3(0, .5, .1)), .52, 'dog', dog, 1);
   const act = care.activity;
@@ -794,7 +796,7 @@ renderer.domElement.addEventListener('pointerdown', (ev) => {
   onTap(ev, () => {
     if (!onFloor) return;
     const act = care.activity;
-    clearErrands();
+    clearErrands(); focusT = 0;
     if (mischief.busy()) mischief.stop();
     if (act && (act.type === 'bath' || act.type === 'sleep' || act.type === 'eat' || act.type === 'goto')) care.interrupt();
     else if (act && act.type === 'pee') return;
@@ -881,7 +883,8 @@ function loop() {
   stepConfetti(dt);
   care.update(dt);
   mischief.update(dt);
-  missions.update(dt);
+  parrot.goTo(Math.max(0, current)); parrot.update(dt);
+  badges.update(dt);
   stepErrands(dt);
   stepAside(dt);
 
@@ -918,7 +921,7 @@ function start() {
   renderBones();
   current = -1;
   showRoom('salon');
-  missions.start();
+  badges.start();
 }
 $('#play').disabled = false;
 $('#play').classList.add('ready');

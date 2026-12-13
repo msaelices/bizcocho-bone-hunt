@@ -292,6 +292,7 @@ export function createMischief(ctx) {
     scene.add(g);
     const ri = Math.round(p.x / (cxOf(1) - cxOf(0)));
     addMess(ri, .25, [g]);
+    emit('mud');
   }
 
   // ---------- Recoger ----------
@@ -367,6 +368,7 @@ export function createMischief(ctx) {
     mom.state = 'react';
     mom.lastScore = score;
     if (score >= 4) {
+      emit('caught');
       run([
         { at: 0, f: () => { mom.pose = 'shocked'; bubble('😱', '¡Bizcocho! ¿Qué has hecho?'); dog.setPose('sad', 5); } },
         { at: 2.4, f: () => { mom.pose = 'hips'; bubble('😤', null); } },

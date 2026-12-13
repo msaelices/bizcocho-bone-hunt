@@ -77,7 +77,7 @@ export function createCare(ctx) {
   pointer.scale.set(.8, .8, 1); pointer.visible = false; pointer.renderOrder = 10;
   scene.add(pointer);
   let pointerT = 0, pointerAt = null;
-  function pointAt(pos) { pointerAt = pos.clone(); pointerT = 8; focus(pos, 2.2); pointer.visible = true; }
+  function pointAt(pos, sec = 2.2) { pointerAt = pos.clone(); pointerT = 8; focus(pos, sec); pointer.visible = true; }
 
   // Bocadillo con la necesidad más urgente
   const bubble = document.createElement('button');
@@ -132,6 +132,14 @@ export function createCare(ctx) {
       startPee(true);
     });
   }
+  // Trastada: pipí donde no toca
+  function peeAt(p) {
+    if (act && act.type === 'pee') return;
+    interrupt();
+    pointer.visible = false;
+    act = { type: 'goto' };
+    walkDog(V(p.x, 0, p.z), 4.5, () => startPee(false));
+  }
   function startPee(onPad) {
     dog.stop();
     dog.faceLock = onPad ? -Math.PI / 2 : null;
@@ -162,11 +170,11 @@ export function createCare(ctx) {
     if (act.t > 2.6) {
       n.pee = 0;
       if (act.onPad) {
-        sfx.praise(); dog.happy(1.5); emit('pee');
+        sfx.praise(); dog.happy(1.5);
         burst(dogAt(0, 1.5, 0), 24, ['#ffd23f', '#ffffff', '#66d17a']);
         hearts(dogAt(0, 2, 0));
       } else {
-        sfx.oops(); dog.setPose('sit', 1.5);
+        sfx.oops(); dog.setPose('sit', 1.5); emit('puddle');
         pointAt(act.puddle.g.position.clone().add(V(0, .9, 0)));
       }
       finish();
@@ -191,7 +199,6 @@ export function createCare(ctx) {
       dog.faceLock = .6;
       setTimeout(() => { if (act && act.type === 'sleep') dog.setPose('sleep'); }, 450);
       act = { type: 'sleep', t: 0, z: 0, snore: 1.5 };
-      emit('sleep');
     });
   }
   function wake() {
@@ -256,7 +263,7 @@ export function createCare(ctx) {
     dog.jump(); sfx.boing();
     dog.root.position.set(tub.position.x - .5, 0, tub.position.z + 1.4);
     dog.setFoam(0);
-    if (clean) { n.dirt = 0; sfx.praise(); emit('bath'); }
+    if (clean) { n.dirt = 0; sfx.praise(); }
     finish();
     dog.setPose('shake', 1.4);
     for (let i = 0; i < 40; i++) drop(dogAt(0, 1, 0), V(rand(-3, 3), rand(.5, 2.5), rand(-3, 3)), '#7cc8ff', .1, 1, 9);
@@ -350,7 +357,7 @@ export function createCare(ctx) {
           setTimeout(() => {
             dropBall();
             dog.happy(1.3); sfx.bark();
-            n.fun = Math.max(0, n.fun - .4); emit('ball');
+            n.fun = Math.max(0, n.fun - .4);
             n.dirt = Math.min(1, n.dirt + .05);
             burst(dogAt(0, 1.6, 0), 12);
             finish();
@@ -455,7 +462,7 @@ export function createCare(ctx) {
         part.scale.set(left < .05 ? .001 : 1, Math.max(.001, left), left < .05 ? .001 : 1);
         if (act.t > 3.3) {
           part.visible = false;
-          n[act.kind] = 0; emit('eat', act.kind);
+          n[act.kind] = 0;
           n.pee = Math.min(1, n.pee + (act.kind === 'water' ? .35 : .15));
           dog.happy(1.2); sfx.bark();
           hearts(dogAt(0, 1.8, 0));
@@ -529,9 +536,5 @@ export function createCare(ctx) {
     for (let i = puddles.length - 1; i >= 0; i--) if (ri == null || puddles[i].room === ri) { scene.remove(puddles[i].g); puddles.splice(i, 1); }
   }
 
-  // sitios que pueden señalar las misiones
-  const spots = { food, water, bed, tub, pad };
-  const spot = (k) => spots[k].position.clone().add(V(0, k === 'tub' ? 1.5 : .8, 0));
-
-  return { spot, pointAt, puddleCount, clearPuddles, update, pickables, interrupt, busy, rub, rubEnd, throwBall, wake, scrub, onRoomChange, reset, get activity() { return act; } };
+  return { peeAt, pointAt, puddleCount, clearPuddles, update, pickables, interrupt, busy, rub, rubEnd, throwBall, wake, scrub, onRoomChange, reset, get activity() { return act; } };
 }

@@ -26,7 +26,19 @@
         <path class="bones" d="M74 105c-5-8-15-3-11 5-4 8 6 13 11 6h54c5 7 15 2 11-6 4-8-6-13-11-5z"/>
         <text class="num" x="101" y="163">0/10</text>
       </svg>
-      <button id="mission" hidden><span class="icon"></span><span class="text"></span><span class="count"></span></button>
+      <button id="badges" aria-label="Insignias"><span>🏅</span><b>0</b></button>
+      <button id="mission" hidden>
+        <span class="says"><em>Kiko</em><span class="icon"></span><span class="text"></span><span class="count"></span></span>
+        <svg class="face" viewBox="0 0 100 100" aria-hidden="true">
+          <path d="M40 18C34 4 44 0 50 14 52-2 64 0 60 16 70 6 78 14 66 24z" fill="#ff4d5e"/>
+          <path d="M22 100C14 60 22 18 56 18s42 40 38 82z" fill="#35c46a"/>
+          <path d="M34 100c0-22 10-30 24-30s24 10 24 30z" fill="#ffd23f"/>
+          <path class="jaw" d="M20 62c4 12 18 14 24 4z" fill="#d9761a"/>
+          <path d="M44 44C26 36 8 44 8 66c8-6 14 0 22 0 10 0 18-8 14-22z" fill="#ff9f2e"/>
+          <circle cx="54" cy="42" r="13" fill="#fff"/><circle cx="50" cy="43" r="5.5" fill="#2b1d14"/>
+          <path d="M40 30l26 4" stroke="#1f7a43" stroke-width="6" stroke-linecap="round"/>
+        </svg>
+      </button>
       <nav id="rooms">
         <button class="room-btn" data-room="salon" style="--c:#ff8fb1" aria-label="Salón">🛋️</button>
         <button class="room-btn" data-room="cocina" style="--c:#ffd84a" aria-label="Cocina">🍳</button>
@@ -41,6 +53,8 @@
       </div>
     </header>
     <main id="scene"></main>
+    <div id="newbadge" hidden><strong>¡Nueva insignia!</strong><span class="medal"><i></i></span></div>
+    <div id="album" hidden><div class="page"><button class="close" aria-label="Cerrar">✖️</button><div class="grid"></div></div></div>
     <div id="wpanel" hidden>
       <div id="tabs"></div>
       <div id="items"></div>
