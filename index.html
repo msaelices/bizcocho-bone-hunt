@@ -69,7 +69,15 @@
     <p id="loading">Cargando…</p>
     <noscript><p>Este juego necesita JavaScript.</p></noscript>
     <button id="play" class="bigbtn" aria-label="Jugar" disabled>▶</button>
-    <button id="reset" aria-label="Partida nueva: mantener pulsado"><i></i><b>🔄 Partida nueva</b><small>Mantén pulsado 2 segundos</small></button>
+    <button id="reset">🔄 Partida nueva</button>
+  </div>
+
+  <div id="sure" hidden>
+    <div role="alertdialog" aria-labelledby="sure-q">
+      <p id="sure-q">¿Empezar de cero?<small>Se borran los huesos, la ropa y las insignias</small></p>
+      <button id="sure-no">No</button>
+      <button id="sure-yes">Sí, borrar</button>
+    </div>
   </div>
 
   <div id="win" class="overlay" hidden>
