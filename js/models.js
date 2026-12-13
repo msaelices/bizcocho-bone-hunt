@@ -86,6 +86,21 @@ export const OBJECTS = {
       mesh(G.sphere(.07), gold, -.13, .47, 0), mesh(G.sphere(.07), gold, .13, .47, 0),
       rot(mesh(G.cyl(.02, .02, .14), black, -.12, .06, 0), 0, 0, .5), rot(mesh(G.cyl(.02, .02, .14), black, .12, .06, 0), 0, 0, -.5));
   },
+  cushion(color = '#ffd23f') {
+    const c = mesh(G.sphere(.34), plush(color), 0, .33, 0);
+    // esfera aplastada con esquinas: un cojín mullido
+    const p = c.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) / .34, y = p.getY(i) / .34, z = p.getZ(i);
+      const k = .34 / Math.max(.55, Math.pow(Math.abs(x) ** 3.5 + Math.abs(y) ** 3.5 + .02, 1 / 3.5)) * Math.min(1, Math.hypot(x, y) * 1.15);
+      p.setXYZ(i, x * k, y * k, z * .5);
+    }
+    c.geometry.computeVertexNormals();
+    const button = mesh(G.sphere(.035), white, 0, .33, .165);
+    const g = group(c, button);
+    g.children.forEach(o => { o.position.y -= .33; o.position.applyAxisAngle(new THREE.Vector3(1, 0, 0), -.3); o.rotation.x = -.3; o.position.y += .33; });
+    return g;
+  },
   teddy() {
     const fur = plush('#b9773f'), light = plush('#e8c39a');
     const g = group(

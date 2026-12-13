@@ -72,6 +72,7 @@ const ROOMS = [
       { k: 'clock', p: [1.4, 2.35, -3.7] },
       { k: 'teddy', p: [1.5, .77, -2.95], bone: 's3' },
       { k: 'yarn', p: [3.1, .77, -2.9] },
+      { k: 'cushion', p: [2.3, .77, -3.0], c: '#ffd23f' },
       { k: 'plant', p: [4.3, 0, -1.6] },
       { k: 'radio', p: [-4.0, 0, -2.4], ry: .4 },
       { k: 'balloon', p: [-4.2, 0, -3.5] },
@@ -115,6 +116,7 @@ const ROOMS = [
       { k: 'openbook', p: [3.5, .9, -2.4], ry: .3 },
       { k: 'ball', p: [-3.1, 0, .9], bone: 'r3' },
       { k: 'train', p: [.7, 0, .3], ry: .4 },
+      { k: 'cushion', p: [1.9, .9, -2.75], c: '#7fdcc8' },
     ],
   },
   {
@@ -202,7 +204,7 @@ const box3 = new THREE.Box3(), v3 = new THREE.Vector3(), q = new THREE.Quaternio
 function spawnThings() {
   ROOMS.forEach((room, ri) => {
     room.objs.forEach(def => {
-      const g = OBJECTS[def.k]();
+      const g = OBJECTS[def.k](def.c);
       g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       g.position.set(cxOf(ri) + def.p[0], def.p[1], def.p[2]);
       g.rotation.y = def.ry || 0;
@@ -784,6 +786,7 @@ function restart() {
   state.found = []; save();
   bones.splice(0).forEach(b => scene.remove(b.holder));
   ROOMS.forEach((r, i) => tidy(i));
+  mischief.reset(); care.clearPuddles(null);
   $('#win').hidden = true;
   $('#bar').hidden = false;
   renderBones();

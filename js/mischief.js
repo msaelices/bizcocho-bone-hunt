@@ -5,6 +5,7 @@ import * as THREE from '../vendor/three.min.js';
 import { mat, mesh, G } from './models.js';
 import { sfx } from './audio.js';
 import { DOG_SCALE } from './dog.js';
+import { createFluff } from './fluff.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -12,7 +13,7 @@ const MOM_TIME = 120; // segundos hasta que vuelve mamá
 
 // Cómo se rompe cada cosa
 const BREAK = {
-  teddy: 'stuffing', cloud: 'stuffing', unicorn: 'stuffing', yarn: 'stuffing', duck: 'stuffing',
+  teddy: 'stuffing', cloud: 'stuffing', unicorn: 'stuffing', yarn: 'stuffing', duck: 'stuffing', cushion: 'stuffing',
   cake: 'eat', apple: 'eat', banana: 'eat', honey: 'eat',
   paper: 'paper', books: 'pages', openbook: 'pages',
   plant: 'plant',
@@ -68,12 +69,12 @@ export function createMischief(ctx) {
   // punto relativo a Bizcocho, en las medidas de su modelo
   const dogAt = (x, y, z) => dog.root.position.clone().add(V(x, y, z).multiplyScalar(DOG_SCALE));
 
+  const fluff = createFluff({ scene, dog, cxOf });
   const mess = [];      // { room, pts, objs: [mesh], parts?: [] }
   const pieces = [];    // trozos con física
   let busyT = 0;        // Bizcocho está haciendo una trastada
   let sofaRips = 0, bedRips = 0;
 
-  const stuffMat = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 1, sheen: 1, sheenColor: new THREE.Color('#ffffff') });
   const soilMat = mat('#6b4423', { roughness: 1 });
   const pawMat = new THREE.MeshBasicMaterial({ color: '#7a5233', transparent: true, opacity: .75, depthWrite: false });
   const ripMat = mat('#5b3fa8', { roughness: 1 });
@@ -93,7 +94,13 @@ export function createMischief(ctx) {
   }
   function stepPieces(dt) {
     for (const p of pieces) {
-      if (p.rest) continue;
+      if (p.rest) {
+        // Bizcocho aparta los trozos al pasar
+        const dx = p.m.position.x - dog.root.position.x, dz = p.m.position.z - dog.root.position.z, q = dx * dx + dz * dz;
+        if (!dog.moving || q > .12) continue;
+        const l = Math.sqrt(q) || 1;
+        p.v.set(dx / l * 1.4, 1.2, dz / l * 1.4); p.a.set(rand(-6, 6), rand(-6, 6), rand(-6, 6)); p.rest = false;
+      }
       p.v.y -= 14 * dt;
       p.m.position.addScaledVector(p.v, dt);
       p.m.rotation.x += p.a.x * dt; p.m.rotation.y += p.a.y * dt; p.m.rotation.z += p.a.z * dt;
@@ -107,14 +114,9 @@ export function createMischief(ctx) {
       p.m.position.z = Math.max(-3.8, Math.min(3.6, p.m.position.z));
     }
   }
-  function tufts(pos, room, n = 8, spread = .9, list = []) {
-    for (let i = 0; i < n; i++) {
-      const m = new THREE.Mesh(G.sphere(rand(.06, .13), 10, 8), stuffMat);
-      m.position.copy(pos).add(V(rand(-.2, .2), rand(0, .3), rand(-.2, .2)));
-      list.push(addPiece(m, room, V(rand(-spread, spread) * 2, rand(1.5, 3.5), rand(-spread, spread * 1.6) * 2), V(rand(-3, 3), rand(-3, 3), rand(-3, 3))).m);
-    }
+  function tufts(pos, room, n = 40, power = 1) {
+    fluff.burst(pos, room, n, power);
     burst(pos, 12, ['#ffffff', '#fff4e0']);
-    return list;
   }
 
   // ---------- Romper un objeto ----------
@@ -150,7 +152,7 @@ export function createMischief(ctx) {
       objs.push(addPiece(m, t.room, V(rand(-2.5, 2.5), rand(2, 4.5), rand(-1.5, 2.5)), V(rand(-12, 12), rand(-12, 12), rand(-12, 12))).m);
     }
     t.g.visible = false; t.state = 'broken';
-    if (kind === 'stuffing') { tufts(center, t.room, 12, 1, objs); sfx.rip(); }
+    if (kind === 'stuffing') { tufts(center, t.room, t.def.k === 'cushion' ? 80 : 55); sfx.rip(); }
     else if (kind === 'pages') {
       for (let i = 0; i < 8; i++) {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(.22, .3), mat('#fffaf0', { side: THREE.DoubleSide }));
@@ -256,7 +258,8 @@ export function createMischief(ctx) {
       setTimeout(() => {
         dog.faceLock = null; busyT = 0;
         sfx.rip();
-        const objs = tufts(spot, ri, 10, .8);
+        tufts(spot, ri, 45, .8);
+        const objs = [];
         const tear = mesh(new THREE.CircleGeometry(rand(.16, .24), 7), ripMat, spot.x, spot.y + .02, spot.z);
         tear.rotation.x = -Math.PI / 2 + .2; tear.castShadow = false;
         scene.add(tear); objs.push(tear);
@@ -288,6 +291,7 @@ export function createMischief(ctx) {
   // ---------- Recoger ----------
   function tidy(ri) {
     if (paper && (ri == null || paper.room === ri)) endPaper();
+    fluff.clear(ri);
     const salon = ROOMS.findIndex(r => r.id === 'salon'), cuarto = ROOMS.findIndex(r => r.id === 'cuarto');
     if (ri == null || ri === salon) sofaRips = 0;
     if (ri == null || ri === cuarto) bedRips = 0;
@@ -495,6 +499,7 @@ export function createMischief(ctx) {
   function update(dt) {
     if (busyT > 0 && !paper) busyT -= dt;
     stepPieces(dt);
+    fluff.update(dt);
     stepPaper();
     stepPaws(dt);
     stepMom(dt);
