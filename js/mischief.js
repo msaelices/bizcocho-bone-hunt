@@ -9,7 +9,7 @@ import { createFluff } from './fluff.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const MOM_TIME = 120; // segundos hasta que vuelve mamá
+const MOM_TIME = 300; // segundos hasta que vuelve mamá
 
 // Cómo se rompe cada cosa
 const BREAK = {

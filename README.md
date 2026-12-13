@@ -44,7 +44,7 @@ con una oreja marrón y una mancha en el ojo que ha perdido **10 huesos** por la
   por todo el baño, la maceta acaba en un montón de tierra y la comida se la come). También puede
   morder el sofá y la cama (un toque lo sube, el siguiente muerde), y si está sucio deja huellas de barro.
 - 🚗 **Mamá vuelve**: el cochecito de abajo avanza hacia casa y pita cuando está cerca (tocarlo la
-  hace venir ya). Al llegar, mamá entra, mira el desastre y reacciona. La tarjeta da estrellas 💥
+  hace venir ya); si no, tarda 5 minutos. Al llegar, mamá entra, mira el desastre y reacciona. La tarjeta da estrellas 💥
   según el destrozo (o 😇 si todo está recogido); con 🔄 mamá lo recoge todo y se vuelve a ir.
 - 👚 **Armario**: sombreros, gafas, collares y ropa para vestir a Bizcocho. 🎲 elige un conjunto sorpresa.
 - 🧹 vuelve a colocar todo en su sitio. 🔊 quita o pone el sonido.
