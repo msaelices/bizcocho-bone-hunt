@@ -6,9 +6,12 @@ con una oreja marrón y una mancha en el ojo que ha perdido **10 huesos** por la
 ## Cómo se juega
 
 - **Toca las cosas** de la habitación para que Bizcocho vaya a tirarlas al suelo. ¡Debajo de algunas hay un hueso!
-- **Toca el hueso** que brilla para guardarlo. Arriba se ven los huesos encontrados.
-- **Toca a Bizcocho** para que ladre y dé saltitos. Toca el suelo y va hacia allí.
-- Cambia de habitación con los botones de arriba: 🛋️ salón rosa, 🍳 cocina amarilla, 🛏️ dormitorio azul.
+- **Toca el hueso** que brilla para guardarlo. La huella de arriba lleva la cuenta.
+- **Toca a Bizcocho** para que ladre y dé saltitos. Toca el suelo y va hacia allí, rodeando los muebles.
+- La cámara le sigue de cerca. **Arrastra el dedo** para mirar alrededor.
+- **Misiones**: hay cuatro a la vez, una por almohadilla de la huella. El aviso morado dice la de ahora en voz alta;
+  al tocarlo la repite y enseña dónde es. Al completar las cuatro hay fiesta y salen otras.
+- Cambia de habitación con los botones de abajo: 🛋️ salón rosa, 🍳 cocina amarilla, 🛏️ dormitorio azul.
 - 🛁 **Baño**: bañera, ducha, váter y un empapador para el pipí.
 - **Cuidar a Bizcocho**: cuando necesita algo aparece un bocadillo sobre su cabeza
   (🍖 hambre, 💧 sed, 💦 pipí, 💤 sueño, 🛁 sucio, 🎾 aburrido). Al tocarlo se va a la habitación
@@ -20,10 +23,10 @@ con una oreja marrón y una mancha en el ojo que ha perdido **10 huesos** por la
   - 🎾 lanza la pelota y Bizcocho la trae.
   - Frotarle con el dedo le hace cosquillas; si se le frota mucho se tumba panza arriba.
 - **Trastadas**: lo que ya está en el suelo, si se vuelve a tocar, Bizcocho lo muerde y lo destroza
-  (los jarrones se hacen añicos, los peluches sueltan relleno, el papel higiénico lo desenrolla
+  (los jarrones se hacen añicos, los cojines y peluches llenan el suelo de pelusa que vuela al pasar, el papel higiénico lo desenrolla
   por todo el baño, la maceta acaba en un montón de tierra y la comida se la come). También puede
   morder el sofá y la cama, y si está sucio deja huellas de barro.
-- 🚗 **Mamá vuelve**: el cochecito de arriba avanza hacia casa y pita cuando está cerca (tocarlo la
+- 🚗 **Mamá vuelve**: el cochecito de abajo avanza hacia casa y pita cuando está cerca (tocarlo la
   hace venir ya). Al llegar, mamá entra, mira el desastre y reacciona. La tarjeta da estrellas 💥
   según el destrozo (o 😇 si todo está recogido); con 🔄 mamá lo recoge todo y se vuelve a ir.
 - 👚 **Armario**: sombreros, gafas, collares y ropa para vestir a Bizcocho. 🎲 elige un conjunto sorpresa.
@@ -33,7 +36,7 @@ con una oreja marrón y una mancha en el ojo que ha perdido **10 huesos** por la
 Con los 10 huesos hay fiesta 🎉 y se puede volver a empezar con 🔄.
 El progreso y la ropa se guardan en la tablet.
 
-No hay textos que leer, ni anuncios, ni conexiones externas. Todo está hecho con código:
+No hace falta saber leer. No hay anuncios, ni conexiones externas (la voz es la del propio dispositivo). Todo está hecho con código:
 el perrito, los muebles y los objetos son modelos 3D construidos con formas básicas
 ([Three.js](https://threejs.org), incluido en `vendor/`), las texturas se pintan en un canvas
 y los sonidos se generan en el propio navegador.
@@ -45,6 +48,9 @@ Si la tablet no puede mostrar 3D, hay una versión clásica en 2D en `clasico/`.
 - `index.html`, `css/style.css`: página e interfaz.
 - `js/main.js`: casa, cámara, física de los objetos, huesos, toques y pistas.
 - `js/mischief.js`: trastadas (romper, morder, papel, huellas) y la vuelta de mamá.
+- `js/missions.js`: las misiones y su aviso.
+- `js/nav.js`: por dónde puede andar Bizcocho.
+- `js/fluff.js`: la pelusa del suelo.
 - `js/care.js`: necesidades y cuidados (comer, beber, pipí, baño, dormir, pelota, caricias).
 - `js/dog.js`: Bizcocho y todas las prendas del armario.
 - `js/models.js`: muebles, objetos para tirar y huesos.
