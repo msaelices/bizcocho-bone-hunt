@@ -2,13 +2,14 @@
 import * as THREE from '../vendor/three.min.js';
 import { RoundedBoxGeometry } from '../vendor/three.min.js';
 import { tex } from './textures.js';
+import { weave, woodGrain, RUGS } from './surfaces.js';
 
 const V2 = THREE.Vector2;
 
 // ---------- Utilidades ----------
 const matCache = new Map();
 export function mat(color, o = {}) {
-  const key = color + JSON.stringify(o, (k, v) => (v && v.isTexture ? v.uuid : v));
+  const key = (color.isColor ? color.getHexString() : color) + JSON.stringify(o, (k, v) => (v && v.isTexture ? v.uuid : v));
   if (!matCache.has(key)) {
     const M = o.physical ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
     const opts = { color, roughness: .55, metalness: 0, ...o };
@@ -25,7 +26,7 @@ export function mesh(geo, material, x = 0, y = 0, z = 0) {
 }
 export const G = {
   sphere: (r, w = 28, h = 20) => new THREE.SphereGeometry(r, w, h),
-  box: (w, h, d, r = .05) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.01, h / 2.01, d / 2.01)),
+  box: (w, h, d, r = .05) => new RoundedBoxGeometry(w, h, d, r < .035 ? 1 : r < .08 ? 2 : 3, Math.min(r, w / 2.01, h / 2.01, d / 2.01)),
   cyl: (rt, rb, h, s = 28, open = false) => new THREE.CylinderGeometry(rt, rb, h, s, 1, open),
   cone: (r, h, s = 28) => new THREE.ConeGeometry(r, h, s),
   torus: (r, t, arc = Math.PI * 2, rs = 14, ts = 40) => new THREE.TorusGeometry(r, t, rs, ts, arc),
@@ -36,10 +37,14 @@ const group = (...children) => { const g = new THREE.Group(); children.forEach(c
 const rot = (o, x = 0, y = 0, z = 0) => { o.rotation.set(x, y, z); return o; };
 const scl = (o, x, y = x, z = x) => { o.scale.set(x, y, z); return o; };
 
-const shiny = (c) => mat(c, { physical: true, roughness: .25, clearcoat: 1, clearcoatRoughness: .2 });
-const plush = (c) => mat(c, { physical: true, roughness: .95, sheen: 1, sheenColor: new THREE.Color('#ffffff'), sheenRoughness: .6 });
-const gold = mat('#ffc83d', { metalness: .85, roughness: .25 });
-const metal = mat('#cfd6dd', { metalness: .8, roughness: .3 });
+export const shiny = (c) => mat(c, { physical: true, roughness: .25, clearcoat: 1, clearcoatRoughness: .2 });
+// tela y madera con trama y veta (van con las UV en metros; ver surfaces.js)
+const METRIC = { metric: true }, finish = new Map();
+const finished = (kind, c, make) => { const k = kind + new THREE.Color(c).getHexString(); if (!finish.has(k)) finish.set(k, make()); return finish.get(k); };
+export const plush = (c) => finished('tela', c, () => new THREE.MeshPhysicalMaterial({ color: c, ...weave(), roughness: .95, sheen: .7, sheenColor: new THREE.Color('#ffffff'), sheenRoughness: .6, userData: METRIC }));
+export const wood = (c, roughness = .55) => finished('madera' + roughness, c, () => new THREE.MeshStandardMaterial({ color: c, ...woodGrain(), roughness, userData: METRIC }));
+export const gold = mat('#ffc83d', { metalness: .85, roughness: .25 });
+export const metal = mat('#cfd6dd', { metalness: .8, roughness: .3 });
 const black = mat('#2b1d14', { roughness: .3 });
 const white = mat('#ffffff');
 
@@ -354,21 +359,21 @@ export const OBJECTS = {
 };
 
 // ---------- Muebles y habitaciones ----------
-export function wallMat(t) { return new THREE.MeshStandardMaterial({ map: t, roughness: .9 }); }
-
 export const FURNITURE = {
-  sofa(color = '#8e6cff') {
-    const m = plush(color), d = plush('#7a55f2');
+  sofa(color = '#6f74c9') {
+    const m = plush(color), d = plush('#565aa8');
     return group(
       mesh(G.box(3.2, .45, 1.2, .15), d, 0, .35, 0),
       mesh(G.box(3.2, 1.0, .35, .15), m, 0, .95, -.45),
       mesh(G.box(.35, .8, 1.2, .15), m, -1.6, .55, 0), mesh(G.box(.35, .8, 1.2, .15), m, 1.6, .55, 0),
       mesh(G.box(1.38, .22, 1.0, .1), m, -.72, .66, .08), mesh(G.box(1.38, .22, 1.0, .1), m, .72, .66, .08),
-      ...[-1.4, 1.4].flatMap(x => [mesh(G.cyl(.06, .04, .14), mat('#6b4423'), x, .07, .45), mesh(G.cyl(.06, .04, .14), mat('#6b4423'), x, .07, -.45)]),
+      ...[-.72, .72].map(x => mesh(G.box(1.36, .62, .2, .09), m, x, 1.06, -.26)),
+      mesh(G.box(.4, .05, .74, .02), plush('#f3c65b'), -1.6, .965, .1), mesh(G.box(.04, .46, .74, .015), plush('#f3c65b'), -1.79, .75, .1),
+      ...[-1.4, 1.4].flatMap(x => [mesh(G.cyl(.06, .04, .14), wood('#6b4423'), x, .07, .45), mesh(G.cyl(.06, .04, .14), wood('#6b4423'), x, .07, -.45)]),
     );
   },
   shelf(w = 2.2, color = '#b5763a') {
-    const m = mat(color, { roughness: .6 });
+    const m = wood(color);
     return group(mesh(G.box(w, .1, .5, .03), m, 0, 0, 0),
       rot(mesh(G.cone(.12, .25, 4), m, -w / 2 + .3, -.16, -.12), Math.PI, Math.PI / 4, 0),
       rot(mesh(G.cone(.12, .25, 4), m, w / 2 - .3, -.16, -.12), Math.PI, Math.PI / 4, 0));
@@ -378,7 +383,7 @@ export const FURNITURE = {
     g.children.forEach(c => c.castShadow = false);
     return g;
   },
-  window(w = 1.8, h = 1.6) {
+  window(w = 1.8, h = 1.6, curtain = '#ffffff') {
     const frame = mat('#ffffff', { roughness: .4 });
     const sky = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex.sky() }));
     const g = group(sky,
@@ -387,16 +392,18 @@ export const FURNITURE = {
       mesh(G.box(.08, h, .08, .02), frame, 0, 0, .05), mesh(G.box(w, .08, .08, .02), frame, 0, 0, .05),
       mesh(G.box(w + .4, .1, .35, .04), frame, 0, -h / 2 - .08, .15));
     // cortinas
-    const cur = plush('#ffffff');
+    const cur = plush(curtain);
     [-1, 1].forEach(s => {
-      for (let i = 0; i < 3; i++) g.add(scl(mesh(G.cyl(.09, .13, h + .3, 12), cur, s * (w / 2 + .15 + i * .1), 0, .18), 1, 1, .6));
+      for (let i = 0; i < 4; i++) g.add(scl(mesh(G.cyl(.07, .12, h + .45, 12), cur, s * (w / 2 + .1 + i * .11), -.05, .2 + (i % 2) * .04), 1, 1, .7));
+      g.add(mesh(G.box(.5, .07, .22, .03), gold, s * (w / 2 + .26), -h * .2, .22));
     });
+    g.add(rot(mesh(G.cyl(.03, .03, w + 1.3, 12), wood('#8a5a33'), 0, h / 2 + .2, .22), 0, 0, Math.PI / 2), mesh(G.sphere(.06), gold, -w / 2 - .66, h / 2 + .2, .22), mesh(G.sphere(.06), gold, w / 2 + .66, h / 2 + .2, .22));
     return g;
   },
-  table(w = 2.4, d = 1.3, h = 1.05, color = '#ff9f43') {
-    const m = mat(color, { roughness: .5 });
+  table(w = 2.4, d = 1.3, h = 1.05, color = '#d98a45') {
+    const m = wood(color, .45);
     const g = group(mesh(G.box(w, .1, d, .04), m, 0, h, 0));
-    [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([a, b]) => g.add(mesh(G.cyl(.06, .05, h), mat('#e07f22'), a * (w / 2 - .15), h / 2, b * (d / 2 - .15))));
+    [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([a, b]) => g.add(mesh(G.cyl(.06, .05, h), wood('#b9692f'), a * (w / 2 - .15), h / 2, b * (d / 2 - .15))));
     // mantel
     g.add(mesh(G.box(w * .7, .02, d * .7, .01), mat('#ffffff'), 0, h + .06, 0));
     return g;
@@ -423,7 +430,7 @@ export const FURNITURE = {
     return g;
   },
   counter(w = 3.2) {
-    const g = group(mesh(G.box(w, 1.2, 1.0, .05), shiny('#ffffff'), 0, .6, 0), mesh(G.box(w + .1, .1, 1.1, .03), mat('#ff9fbf', { roughness: .3 }), 0, 1.25, 0));
+    const g = group(mesh(G.box(w, 1.2, 1.0, .05), shiny('#3f8f8a'), 0, .6, 0), mesh(G.box(w + .1, .1, 1.1, .03), mat('#f4e4c8', { roughness: .25 }), 0, 1.25, 0));
     for (let i = 0; i < 3; i++) {
       const x = -w / 2 + w / 6 + i * w / 3;
       if (!i) { // la lavadora
@@ -435,26 +442,29 @@ export const FURNITURE = {
         g.userData = { drum };
         continue;
       }
-      g.add(mesh(G.box(w / 3 - .12, .95, .04, .03), mat('#fff4e0'), x, .58, .5), mesh(G.sphere(.05), gold, x + .3, .8, .55));
+      g.add(mesh(G.box(w / 3 - .12, .95, .04, .03), mat('#55aaa4', { roughness: .45 }), x, .58, .5), mesh(G.sphere(.05), gold, x + .3, .8, .55));
     }
     return g;
   },
   bed() {
-    const wood = mat('#ff6fa3', { roughness: .5 });
-    return group(
-      mesh(G.box(3.0, .45, 1.8, .08), wood, 0, .3, 0),
+    const frame = wood('#e98aa6');
+    const g = group(
+      mesh(G.box(3.0, .45, 1.8, .08), frame, 0, .3, 0),
       mesh(G.box(2.9, .3, 1.7, .14), plush('#ffffff'), 0, .66, 0),
       mesh(G.box(2.1, .1, 1.76, .05), plush('#ff9ec3'), .45, .84, 0),
-      mesh(G.box(.18, 1.6, 1.9, .08), wood, -1.55, .8, 0),
-      mesh(G.box(.18, .9, 1.9, .08), wood, 1.55, .45, 0),
+      mesh(G.box(.18, 1.6, 1.9, .08), frame, -1.55, .8, 0),
+      mesh(G.box(.18, .9, 1.9, .08), frame, 1.55, .45, 0),
       scl(mesh(G.box(.55, .22, .8, .1), plush('#fff4e0'), -1.1, .9, 0), 1, 1, 1),
+      mesh(G.box(2.12, .07, .3, .03), plush('#fff3e6'), .45, .88, .0),
     );
+    for (let i = 0; i < 7; i++) g.add(mesh(G.box(.3, .5, .03, .012), plush(i % 2 ? '#f6c6d6' : '#fff3e6'), -.45 + i * .3, .62, .89)); // colcha de retales
+    return g;
   },
   nightstand() {
-    return group(mesh(G.box(.8, .8, .7, .06), mat('#e3a86b'), 0, .4, 0), mesh(G.box(.66, .28, .03, .02), mat('#f0c08a'), 0, .5, .35), mesh(G.sphere(.04), gold, 0, .5, .38));
+    return group(mesh(G.box(.8, .8, .7, .06), wood('#e3a86b'), 0, .4, 0), mesh(G.box(.66, .28, .03, .02), wood('#f0c08a'), 0, .5, .35), mesh(G.sphere(.04), gold, 0, .5, .38));
   },
   wardrobe() {
-    const m = mat('#c98a4b', { roughness: .5 }), inside = mat('#8a5a2b');
+    const m = wood('#c98a4b'), inside = wood('#8a5a2b');
     const g = group(
       mesh(G.box(3.2, 3.4, .25, .08), m, 0, 1.7, -.55),
       mesh(G.box(.2, 3.4, 1.2, .06), m, -1.5, 1.7, 0), mesh(G.box(.2, 3.4, 1.2, .06), m, 1.5, 1.7, 0),
@@ -553,6 +563,19 @@ Object.assign(FURNITURE, {
     const m = mesh(G.box(1.6, .03, 1.0, .015), plush(color), 0, .015, 0);
     m.castShadow = false;
     return group(m);
+  },
+});
+
+Object.assign(OBJECTS, {
+  tv() { // está puesta la carrera de perritos
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.66, .94), new THREE.MeshStandardMaterial({ map: tex.tvShow(), emissiveMap: tex.tvShow(), emissive: '#ffffff', emissiveIntensity: .75, roughness: .25 })); scr.position.set(0, .72, .045);
+    return group(mesh(G.box(1.8, 1.08, .08, .03), mat('#262230', { roughness: .3 }), 0, .72, 0), scr, mesh(G.box(.16, .2, .06, .02), black, 0, .12, -.01), mesh(G.box(.8, .04, .34, .015), black, 0, .02, 0));
+  },
+  tower() {
+    const g = new THREE.Group(), cols = ['#e76f6f', '#f3c65b', '#58a6a6', '#6f86d6', '#f29b62', '#8cbf6f'];
+    [[-.17, .15], [.17, .15], [0, .45], [0, .75], [0, 1.05]].forEach(([x, y], i) => { const b = mesh(G.box(.3, .3, .3, .035), wood(cols[i]), x, y, 0); b.rotation.y = (i % 3 - 1) * .18; g.add(b); });
+    const roof = mesh(G.cone(.25, .3, 4), wood(cols[5]), 0, 1.35, 0); roof.rotation.y = Math.PI / 4; g.add(roof);
+    return g;
   },
 });
 

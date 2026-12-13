@@ -13,11 +13,13 @@ export function createNav({ cxOf, count, width, zMin, zMax }) {
   const free = (ri, x, z) => !boxes[ri].some(b => x > b.min.x - PAD && x < b.max.x + PAD && z > b.min.z - PAD && z < b.max.z + PAD);
 
   function add(ri, obj, solid) {
-    obj.updateMatrixWorld(true);
+    obj.updateWorldMatrix(true, true);
     const b = new THREE.Box3().setFromObject(obj);
     supports[ri].push(b);
     if (solid) boxes[ri].push(b);
   }
+
+  function addBox(ri, b, solid) { supports[ri].push(b); if (solid) boxes[ri].push(b); }
 
   function clamp(p, ri) {
     const cx = cxOf(ri);
@@ -90,5 +92,5 @@ export function createNav({ cxOf, count, width, zMin, zMax }) {
     return out;
   }
 
-  return { add, clamp, route, standBefore, isFree: free, boxes: (ri) => boxes[ri] };
+  return { add, addBox, clamp, route, standBefore, isFree: free, boxes: (ri) => boxes[ri] };
 }

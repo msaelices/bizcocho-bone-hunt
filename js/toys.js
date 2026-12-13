@@ -1,5 +1,6 @@
 // Cosas de la casa que funcionan: piano, nevera, lavadora, lavabo, váter, cama elástica, aspersor, pájaros y caseta.
 import * as THREE from '../vendor/three.min.js';
+import { LIM_X } from './house.js';
 import { mat, mesh, G } from './models.js';
 import { sfx } from './audio.js';
 
@@ -131,7 +132,7 @@ export function createToys(ctx) {
       b.k = b.s * Math.min(1, b.t * 1.4) * (1 + Math.sin(b.t * 3 + b.s * 9) * .04);
       b.v.multiplyScalar(1 - Math.min(1, dt * .9)); b.v.y -= dt * .9;
       b.p.addScaledVector(b.v, dt);
-      b.p.y = Math.max(b.k * .16, b.p.y); b.p.x = Math.max(cxOf(K) - 4.7, Math.min(cxOf(K) + 4.7, b.p.x)); b.p.z = Math.min(2.6, b.p.z);
+      b.p.y = Math.max(b.k * .16, b.p.y); b.p.x = Math.max(cxOf(K) - LIM_X, Math.min(cxOf(K) + LIM_X, b.p.x)); b.p.z = Math.min(3.4, b.p.z);
       const popped = b.t > .8 && Math.hypot(b.p.x - p.x, b.p.z - p.z) < .22 + b.k * .16 && b.p.y < 1.2;
       if (popped || b.t > b.life) { if (popped) { sfx.bubble(); less('dirt', .01); } if (popped || Math.random() < .3) burst(b.p, 2, ['#ffffff', '#bfeaff']); return false; }
     });

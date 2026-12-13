@@ -2,6 +2,7 @@
 // Bizcocho puede romper cosas, morder el sofá, desenrollar el papel y dejar huellas de barro.
 // Un cochecito avanza hacia casa: cuando llega, entra mamá y reacciona al desastre.
 import * as THREE from '../vendor/three.min.js';
+import { LIM_X, LIM_Z, FRONT } from './house.js';
 import { mat, mesh, G } from './models.js';
 import { sfx, say as speak } from './audio.js';
 import { DOG_SCALE } from './dog.js';
@@ -111,8 +112,8 @@ export function createMischief(ctx) {
         if (p.v.lengthSq() < .05) p.rest = true;
       }
       const cx = cxOf(p.room);
-      p.m.position.x = Math.max(cx - 4.8, Math.min(cx + 4.8, p.m.position.x));
-      p.m.position.z = Math.max(-3.8, Math.min(3.6, p.m.position.z));
+      p.m.position.x = Math.max(cx - LIM_X, Math.min(cx + LIM_X, p.m.position.x));
+      p.m.position.z = Math.max(LIM_Z[0], Math.min(LIM_Z[1], p.m.position.z));
     }
   }
   function tufts(pos, room, n = 40, power = 1) {
@@ -203,7 +204,7 @@ export function createMischief(ctx) {
     scene.add(ribbon);
     const cx = cxOf(t.room);
     const route = [];
-    for (let i = 0; i < 5; i++) route.push(V(cx + rand(-3.8, 3.8), 0, rand(-1.8, 3)));
+    for (let i = 0; i < 5; i++) route.push(V(cx + rand(-5.4, 5.4), 0, rand(-1.8, 3.6)));
     paper = { t, roll, pts, ribbon, room: t.room, entry: addMess(t.room, 4, [ribbon]) };
     walkDog(route[0].clone(), 5, function next() {
       route.shift();
@@ -375,8 +376,8 @@ export function createMischief(ctx) {
     const cx = cxOf(ri);
     mom.state = 'arriving';
     mom.root.visible = true;
-    mom.root.position.set(cx + 4.2, 0, 6.5);
-    mom.goal = V(Math.max(cx - 2.6, Math.min(cx + 3.2, dog.root.position.x + 1.4)), 0, 1.5);
+    mom.root.position.set(cx + LIM_X - .6, 0, FRONT);
+    mom.goal = V(Math.max(cx - 4.4, Math.min(cx + 5, dog.root.position.x + 1.4)), 0, 1.5);
     mom.pose = 'walk';
     sfx.keys();
     setTimeout(() => bubble('👋', 'Bizcocho, ¡ya estoy en casa!'), 300);

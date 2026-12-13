@@ -1,7 +1,10 @@
 // Bizcocho busca sus huesos 3D — motor del juego.
 import * as THREE from '../vendor/three.min.js';
 import { RoomEnvironment } from '../vendor/three.min.js';
-import { OBJECTS, FURNITURE, makeBone, mat, mesh, G, wallMat } from './models.js';
+import { OBJECTS, FURNITURE, makeBone, mat, mesh, G } from './models.js';
+import { ROOM_W, ROOM_H, BACK, FRONT, GAP, STEP, WALK, DIVIDER, PASS } from './house.js';
+import { WALLS, FLOORS, roomMat, plane, contact, fitTextures, bake } from './surfaces.js';
+import { decorate, trims, createDaylight } from './decor.js';
 import { tex, emojiTex } from './textures.js';
 import { Dog, WARDROBE, SLOTS, DOG_SCALE } from './dog.js';
 import { createNav } from './nav.js';
@@ -17,7 +20,6 @@ import { createBadges, validBadges } from './badges.js';
 
 const TOTAL_BONES = 10;
 const SAVE_KEY = 'bizcocho3d-v1';
-const ROOM_W = 10, ROOM_D = 8, ROOM_H = 4.6, GAP = .3, STEP = ROOM_W + GAP;
 const $ = (s) => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -58,7 +60,7 @@ scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff1dc', 2.4);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 30 });
+Object.assign(sun.shadow.camera, { left: -9.5, right: 9.5, top: 9, bottom: -9, near: 1, far: 30 });
 sun.shadow.bias = -.0004;
 sun.shadow.normalBias = .03;
 scene.add(sun, sun.target);
@@ -67,10 +69,9 @@ scene.add(sun, sun.target);
 const ROOMS = [
   {
     id: 'salon', color: '#ff8fb1',
-    wall: () => tex.stripesWall('#ffc6d6', '#ffb3c8'), floor: () => tex.wood(),
+    wall: () => WALLS.stripes('#eab4ae', '#e2a39f', '#7c9a76', '#fff0e2'), floor: () => FLOORS.planks('#9c6248'), low: ['panel', 1.15, '#fff1de'],
     furniture: [
       ['shelf', [.5, 2.3, -3.72], [2.8]], ['sofa', [2.3, 0, -3.1]],
-      ['rug', [-1.3, 0, .8], [1.7]],
     ],
     objs: [
       { k: 'frame', p: [2.3, 2.2, -3.94], bone: 's1' },
@@ -83,13 +84,15 @@ const ROOMS = [
       { k: 'plant', p: [4.3, 0, -1.6] },
       { k: 'radio', p: [-4.0, 0, -2.4], ry: .4 },
       { k: 'balloon', p: [.5, 0, -3.4] },
+      { k: 'tv', p: [5.7, .77, -3.5] },
+      { k: 'cushion', p: [6.05, .78, -.85], ry: -1.25, c: '#5f6ea8' },
     ],
   },
   {
     id: 'cocina', color: '#ffd84a',
-    wall: () => tex.dotsWall('#fff4a8', '#ffe57a'), floor: () => tex.tiles(),
+    wall: () => WALLS.citrus('#f7dd9a', '#eeb34a', '#8fae6a'), floor: () => FLOORS.tiles('#f7ead2', '#7fb5ad'), low: ['tiles', 1.95, '#fdf3e0', '#f3dcb4'],
     furniture: [
-      ['fridge', [-4.0, 0, -3.3]], ['window', [-1.2, 2.6, -3.95], [1.6, 1.4]],
+      ['fridge', [-4.0, 0, -3.3]], ['window', [-1.2, 2.75, -3.95], [1.6, 1.4, '#e07a5f']],
       ['table', [-.1, 0, -.4]], ['chair', [-1.75, 0, -.4], [], Math.PI / 2], ['chair', [1.55, 0, -.4], ['#ff9fbf'], -Math.PI / 2],
       ['counter', [3.0, 0, -3.4]],
     ],
@@ -104,14 +107,16 @@ const ROOMS = [
       { k: 'teapot', p: [3.1, 1.3, -3.45] },
       { k: 'can', p: [4.0, 1.3, -3.4], bone: 'c3' },
       { k: 'basket', p: [3.6, 0, .4] },
+      { k: 'vase', p: [-6.55, 1.2, -.85] },
+      { k: 'can', p: [6.3, 1.35, -3.3] },
     ],
   },
   {
     id: 'cuarto', color: '#7cc8ff',
-    wall: () => tex.starsWall('#cdeeff', '#ffffff'), floor: () => tex.carpet(),
+    wall: () => WALLS.night('#5f7fb8', '#ffe3a1'), floor: () => FLOORS.planks('#d9ab78'), low: ['panel', 1.05, '#fbeee0'],
     furniture: [
       ['bed', [2.3, 0, -2.85]], ['nightstand', [-.2, 0, -3.4]], ['shelf', [-2.9, 2.3, -3.72], [2.4]],
-      ['window', [2.3, 2.9, -3.95], [1.6, 1.2]], ['bulbs', [-2.5, 4.1, -3.85], [4]],
+      ['window', [2.3, 2.9, -3.95], [1.6, 1.2, '#f2a9c1']], ['bulbs', [-2.5, 4.6, -3.85], [6]],
     ],
     objs: [
       { k: 'gift', p: [-3.7, 2.35, -3.7], bone: 'r1' },
@@ -124,14 +129,16 @@ const ROOMS = [
       { k: 'ball', p: [-3.1, 0, .9], bone: 'r3' },
       { k: 'train', p: [.7, 0, .3], ry: .4 },
       { k: 'cushion', p: [1.9, .9, -2.75], c: '#7fdcc8' },
+      { k: 'teddy', p: [5.75, .62, 1.15], ry: -.8 },
+      { k: 'books', p: [5.8, 1.4, -3.4] },
     ],
   },
   {
     id: 'bano', color: '#7fdcc8',
-    wall: () => tex.tiles('#ffffff', '#c9f2e8'), floor: () => tex.tiles('#eafaff', '#a8dff0'),
+    wall: () => WALLS.plain('#f6e5cf'), floor: () => FLOORS.hexes('#f4faf7', '#4fa8a3'), low: ['tiles', 2.35, '#8fd0c8', '#7cc4bc'],
     furniture: [
       ['sink', [-1.6, 0, -3.5]], ['mirror', [-1.6, 2.4, -3.92]], ['towels', [-.1, 2.0, -3.88]],
-      ['window', [.2, 3.3, -3.95], [1.0, .8]], ['bathmat', [2.2, 0, -.9]],
+      ['window', [.2, 3.5, -3.95], [1.0, .8, '#79c7c0']], ['bathmat', [2.2, 0, -.9]],
     ],
     objs: [
       { k: 'shampoo', p: [1.0, 1.0, -3.0] },
@@ -139,14 +146,33 @@ const ROOMS = [
       { k: 'duck', p: [3.2, 1.0, -1.7], ry: .6 },
       { k: 'cup', p: [-2.2, 1.12, -3.6] },
       { k: 'paper', p: [-4.4, 0, -2.4], bone: 's4' },
+      { k: 'paper', p: [4.6, 0, -3.2] },
+      { k: 'ball', p: [4.9, 0, -.2] },
+    ],
+  },
+  {
+    id: 'juegos', color: '#ff9f6b',
+    wall: () => WALLS.confetti('#ffe3c2', ['#f2a07b', '#8cc7c2', '#f3c65b', '#9db4ea']), floor: () => FLOORS.planks('#dcae7c'), low: ['panel', 1.0, '#7fc0bb'],
+    furniture: [],
+    objs: [
+      { k: 'tower', p: [-3.4, 0, .1] },
+      { k: 'train', p: [-1.6, 0, 1.5], ry: .5 },
+      { k: 'balloon', p: [.6, 0, -3.4] },
+      { k: 'ball', p: [-.6, 0, -1.6] },
+      { k: 'teddy', p: [-5.1, .1, .1], ry: .7 },
+      { k: 'unicorn', p: [5.85, 1.56, -3.6], ry: -.4 },
+      { k: 'duck', p: [-5.6, 2.27, -3.6], ry: .5 },
+      { k: 'gift', p: [-4.9, 2.27, -3.6] },
+      { k: 'cushion', p: [5.9, .7, -1.1], ry: -1, c: '#f3c65b' },
+      { k: 'openbook', p: [4.4, 0, .9], ry: -.5 },
     ],
   },
   {
     id: 'armario', color: '#c99a6b',
-    wall: () => tex.heartsWall('#ffe0ef', '#ffc6df'), floor: () => tex.wood('#e8c39a', '#ddb487'),
+    wall: () => WALLS.hearts('#f3c3d0', '#df8fa8'), floor: () => FLOORS.parquet('#c98f5c'), low: ['panel', 1.15, '#fff3ec'],
     furniture: [
       ['wardrobe', [0, 0, -3.3]], ['mirror', [-3.6, 2.2, -3.92]], ['mirror', [3.6, 2.2, -3.92]],
-      ['rug', [0, 0, .7], [1.6, '#ffd84a']], ['bulbs', [0, 4.2, -3.85], [7]],
+      ['bulbs', [0, 4.75, -3.85], [9]],
     ],
     objs: [
       { k: 'plant', p: [-4.3, 0, -3.3] },
@@ -168,54 +194,82 @@ const ROOMS = [
 ];
 const roomIndex = Object.fromEntries(ROOMS.map((r, i) => [r.id, i]));
 const SALON = 0, GARDEN = ROOMS.length - 1, HOUSE = GARDEN; // dentro de casa: de 0 a HOUSE - 1
-const cxOf = (i) => (i === GARDEN ? 7 : i) * STEP; // el jardín va aparte; se llega por la puerta de cristal
-const nav = createNav({ cxOf, count: ROOMS.length, width: ROOM_W, zMin: -3.55, zMax: ROOM_D / 2 - .7 });
+const cxOf = (i) => (i === GARDEN ? 9 : i) * STEP; // el jardín va aparte; se llega por la puerta de cristal
+const nav = createNav({ cxOf, count: ROOMS.length, width: ROOM_W, zMin: -3.55, zMax: WALK.front });
 const SOLID = ['sofa', 'fridge', 'chair', 'counter', 'bed', 'nightstand', 'sink', 'wardrobe']; // por debajo de la mesa sí se pasa
 const SUPPORT = [...SOLID, 'table', 'shelf'];
 
 const fixtures = {}; // muebles que funcionan: 'habitación.mueble'
-function addFurniture(room, i) {
-  const cx = cxOf(i);
-  const floorMat = new THREE.MeshStandardMaterial({ map: room.floor(), roughness: .75 });
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W + GAP, ROOM_D), floorMat);
-  floor.rotation.x = -Math.PI / 2; floor.position.set(cx, 0, 0); floor.receiveShadow = true;
-  scene.add(floor);
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W + GAP, ROOM_H), wallMat(room.wall()));
-  wall.position.set(cx, ROOM_H / 2, -ROOM_D / 2); wall.receiveShadow = true;
-  scene.add(wall);
-  const trim = mat('#ffffff', { roughness: .4 });
-  scene.add(mesh(G.box(ROOM_W + GAP, .22, .12, .03), trim, cx, .11, -ROOM_D / 2 + .06));
-  scene.add(mesh(G.box(ROOM_W + GAP, .14, .14, .03), trim, cx, ROOM_H - .07, -ROOM_D / 2 + .07));
-  for (const [name, p, args = [], ry = 0] of room.furniture) {
-    const f = FURNITURE[name](...args);
-    f.position.set(cx + p[0], p[1], p[2]);
-    f.rotation.y = ry;
-    fixtures[`${room.id}.${name}`] = f;
-    f.traverse(o => { if (o.isMesh) { o.receiveShadow = true; if (o.castShadow === undefined) o.castShadow = true; } });
-    scene.add(f);
-    if (SUPPORT.includes(name)) nav.add(i, f, SOLID.includes(name));
-  }
+const DEPTH = FRONT - BACK, MID = (FRONT + BACK) / 2, WALL_D = DIVIDER - BACK;
+const daylight = []; // ventanas de los lados por donde entra el sol: [x, z, hacia dónde, ancho]
+// Sombra de contacto bajo todo lo que se apoya en el suelo
+const floorBox = new THREE.Box3(), vtx = new THREE.Vector3();
+function solidBox(o) { // hueco que ocupa a la altura del perrito (las hojas y pantallas de arriba no estorban)
+  o.updateMatrixWorld(true);
+  const b = new THREE.Box3(), top = floorBox.setFromObject(o).max.y;
+  o.traverse(m => { if (!m.isMesh || m.isInstancedMesh) return; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) if (vtx.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).y < .4) b.expandByPoint(vtx); });
+  b.max.y = top; return b;
 }
+function addFurniture(room, i) {
+  const cx = cxOf(i), put = (o, x, y, z, ry = 0) => { o.position.set(cx + x, y, z); o.rotation.y = ry; scene.add(o); return o; };
+  const flat = (w, h, m, x, y, z, ry = 0) => { const o = put(new THREE.Mesh(plane(w, h), m), x, y, z, ry); o.receiveShadow = true; return o; };
+  const W = ROOM_W + GAP, H2 = ROOM_H / 2, zs = (BACK + DIVIDER) / 2, half = ROOM_W / 2;
+  const floor = flat(W, DEPTH, roomMat(room.floor(), W, DEPTH, [1, 1, 0, 1], { roughness: .62, open: MID - DIVIDER, reach: .8 }), 0, 0, MID);
+  floor.rotation.x = -Math.PI / 2;
+  const ceiling = flat(W, DEPTH, roomMat({ color: '#fff4e6' }, W, DEPTH, [.7, .7, 1, 0], { reach: 1.4 }), 0, ROOM_H, MID); ceiling.rotation.x = Math.PI / 2;
+  // paredes: la del fondo y los dos lados, con su papel
+  const paper = room.wall(), len = (s) => i === 0 && s < 0 || i === HOUSE - 1 && s > 0 ? DEPTH : WALL_D;
+  flat(ROOM_W, ROOM_H, roomMat(paper, ROOM_W, ROOM_H, [1, 1, .8, 1]), 0, H2, BACK);
+  for (const s of [-1, 1]) { const L = len(s); flat(L, ROOM_H, roomMat(paper, L, ROOM_H, s < 0 ? [0, 1, .8, 1] : [1, 0, .8, 1]), s * (half - .005), H2, BACK + L / 2, -s * Math.PI / 2); }
+  // zócalo alto (panelado o azulejo) y moldura del techo
+  const [kind, h, c, c2] = room.low, T = new THREE.Group();
+  const along = (f) => { // el mismo adorno por el fondo y los lados, saltándose la puerta de cristal
+    const runs = room.id === 'salon' ? [[-half, garden0 - .98], [garden0 + .98, half]] : [[-half, half]];
+    runs.forEach(([a, b]) => { const o = f(b - a); o.position.set((a + b) / 2, 0, BACK); T.add(o); });
+    [-1, 1].forEach(s => { const o = f(len(s)); o.position.set(s * half, 0, BACK + len(s) / 2); o.rotation.y = -s * Math.PI / 2; T.add(o); });
+  };
+  const line = '#fff6ea';
+  if (kind === 'panel') along(L => trims.wainscot(L, h, c));
+  else {
+    const t = FLOORS.tiles(c, c2, 1.2, 4);
+    along(L => { const g = new THREE.Group(), p = new THREE.Mesh(plane(L, h), roomMat(t, L, h, [.6, .6, 1, 0], { roughness: .22, reach: .6 })); p.position.set(0, h / 2, .02); p.receiveShadow = true; p.userData.live = true; g.add(p, mesh(G.box(L, .09, .07, .025), mat(line, { roughness: .3 }), 0, h + .02, .03), trims.skirting(L, line)); return g; });
+  }
+  const top = (L, x, z, ry) => { const o = trims.crown(L, line); o.position.set(x, ROOM_H, z); o.rotation.y = ry; T.add(o); };
+  top(ROOM_W, 0, BACK, 0); [-1, 1].forEach(s => top(len(s), s * half, BACK + len(s) / 2, -s * Math.PI / 2));
+  T.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  put(bake(T), 0, 0, 0);
+  for (const [name, p, args = [], ry = 0] of room.furniture) {
+    let f = FURNITURE[name](...args);
+    f.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
+    if (Object.keys(f.userData).length) fitTextures(f); else f = bake(f);
+    put(f, p[0], p[1], p[2], ry);
+    fixtures[`${room.id}.${name}`] = f;
+    if (SUPPORT.includes(name)) nav.add(i, f, SOLID.includes(name));
+    if (name === 'table') { const s = contact(2.6, 1.5, .4); s.position.x = cx + p[0]; s.position.z = p[2]; scene.add(s); }
+  }
+  for (const { o, solid } of decorate(room.id)) {
+    put(o, o.position.x, o.position.y, o.position.z, o.rotation.y);
+    if (o.userData.live) flames.push(o);
+    if (solid) nav.addBox(i, solidBox(o), true);
+  }
+  SUNNY[room.id].forEach(([s, z]) => daylight.push([cx + s * half, z, -s, 1.8]));
+}
+const garden0 = -2.75;  // la puerta de cristal del salón
+const SUNNY = { salon: [[1, -.4]], cocina: [[1, -.4]], cuarto: [[-1, -.4]], bano: [[1, -.4], [-1, -.4]], juegos: [[1, -.4]], armario: [[-1, -.4]] };
+const flames = [];
 
 function buildHouse() {
   ROOMS.forEach((r, i) => { if (!r.outdoor) addFurniture(r, i); });
-  const total = STEP * HOUSE;
-  const left = -ROOM_W / 2 - GAP / 2, right = left + total;
-  // base de la casa
-  const base = mesh(G.box(total + .8, .5, ROOM_D + .6, .1), mat('#ffffff', { roughness: .5 }), left + total / 2, -.27, .15);
-  base.castShadow = false;
-  scene.add(base);
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(80, 48), new THREE.MeshStandardMaterial({ color: '#ffd6e6', roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2; ground.position.y = -.5; ground.receiveShadow = true;
-  scene.add(ground);
-  // paredes laterales y tabiques con puerta (solo la mitad del fondo, para que se vea todo)
-  const wallSide = mat('#fff4e0', { roughness: .8 });
-  scene.add(mesh(G.box(.3, ROOM_H, ROOM_D, .05), wallSide, left - .15, ROOM_H / 2, 0));
-  scene.add(mesh(G.box(.3, ROOM_H, ROOM_D, .05), wallSide, right + .15, ROOM_H / 2, 0));
+  const total = STEP * HOUSE, left = -STEP / 2, right = left + total, shell = new THREE.Group();
+  const core = mat('#fff1de', { roughness: .7 }), trim = mat('#fff6ea', { roughness: .4 });
+  shell.add(mesh(G.box(total + .8, .5, DEPTH + .4, .1), core, left + total / 2, -.27, MID));
+  // tabiques, con su pilar en el canto: se pasa de una habitación a otra por delante
   for (let i = 0; i < HOUSE - 1; i++) {
     const x = cxOf(i) + STEP / 2;
-    scene.add(mesh(G.box(.3, ROOM_H, 4.4, .05), wallSide, x, ROOM_H / 2, -ROOM_D / 2 + 2.2));
+    shell.add(mesh(G.box(GAP - .01, ROOM_H, WALL_D, .01), core, x, ROOM_H / 2, BACK + WALL_D / 2), mesh(G.box(.46, ROOM_H, .22, .04), trim, x, ROOM_H / 2, DIVIDER), mesh(G.box(.58, .34, .34, .04), trim, x, .17, DIVIDER), mesh(G.box(.6, .26, .36, .05), trim, x, ROOM_H - .13, DIVIDER));
   }
+  [left - .15, right + .15].forEach(x => shell.add(mesh(G.box(.3, ROOM_H, DEPTH, .02), core, x, ROOM_H / 2, MID)));
+  const o = bake(shell); scene.add(o);
 }
 buildHouse();
 
@@ -226,7 +280,7 @@ const box3 = new THREE.Box3(), v3 = new THREE.Vector3(), q = new THREE.Quaternio
 function spawnThings() {
   ROOMS.forEach((room, ri) => {
     room.objs.forEach(def => {
-      const g = OBJECTS[def.k](def.c);
+      const g = fitTextures(OBJECTS[def.k](def.c));
       g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       g.position.set(cxOf(ri) + def.p[0], def.p[1], def.p[2]);
       g.rotation.y = def.ry || 0;
@@ -317,8 +371,8 @@ function stepThing(t, dt) {
   const cx = cxOf(t.room), lim = ROOM_W / 2 - .2;
   if (box3.min.x < cx - lim) { t.g.position.x += cx - lim - box3.min.x; t.vel.x = Math.abs(t.vel.x) * .5; }
   if (box3.max.x > cx + lim) { t.g.position.x -= box3.max.x - (cx + lim); t.vel.x = -Math.abs(t.vel.x) * .5; }
-  if (box3.min.z < -ROOM_D / 2 + .15) { t.g.position.z += -ROOM_D / 2 + .15 - box3.min.z; t.vel.z = Math.abs(t.vel.z) * .5; }
-  if (box3.max.z > ROOM_D / 2 - 1.2) { t.g.position.z -= box3.max.z - (ROOM_D / 2 - 1.2); t.vel.z = -Math.abs(t.vel.z) * .5; }
+  if (box3.min.z < BACK + .15) { t.g.position.z += BACK + .15 - box3.min.z; t.vel.z = Math.abs(t.vel.z) * .5; }
+  if (box3.max.z > 3) { t.g.position.z -= box3.max.z - 3; t.vel.z = -Math.abs(t.vel.z) * .5; }
   const onFloor = box3.min.y < .02;
   if ((onFloor && t.vel.lengthSq() < .08) || t.t > 5) {
     t.state = 'down'; t.vel.set(0, 0, 0); t.ang.set(0, 0, 0);
@@ -495,7 +549,7 @@ function dogRoom() { return roomAt(dog.root.position.x); }
 function legs(from, a, b, target) {
   if (a === b) return nav.route(b, from, target);
   // cruza por la parte de delante, por donde están los pasos
-  const z = 1.8, side = Math.sign(cxOf(b) - from.x), pts = [];
+  const z = PASS, side = Math.sign(cxOf(b) - from.x), pts = [];
   const out = new THREE.Vector3(from.x, 0, z), entry = new THREE.Vector3(cxOf(b) - side * (ROOM_W / 2 - .8), 0, z);
   if (from.z < z - .05) pts.push(...nav.route(a, from, out));
   return [...pts, entry, ...nav.route(b, entry, target)];
@@ -642,9 +696,10 @@ function focus(pos, sec = 1.8) { focusAt = pos.clone(); focusT = sec; }
 let wantFov = 40;
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 // Hasta dónde se mueve la cámara a los lados: en el paso de delante se asoma a la habitación vecina
+const SIDE = ROOM_W / 2 - 1.6;
 function lookLimits(ri, z) {
-  const out = THREE.MathUtils.smoothstep(z, -.2, .8) * (STEP / 2 - 3.4), cx = cxOf(ri);
-  return [cx - 3.4 - (ri > 0 && ri < HOUSE ? out : 0), cx + 3.4 + (ri < HOUSE - 1 ? out : 0)];
+  const out = THREE.MathUtils.smoothstep(z, DIVIDER - .8, DIVIDER + .4) * (STEP / 2 - SIDE), cx = cxOf(ri);
+  return [cx - SIDE - (ri > 0 && ri < HOUSE ? out : 0), cx + SIDE + (ri < HOUSE - 1 ? out : 0)];
 }
 function computeView() {
   const { w, h } = viewport();
@@ -656,7 +711,7 @@ function computeView() {
   if (mode === 'room' && mischief && mischief.momHere()) {
     // mamá es muy alta: se ve la habitación entera
     const d = Math.max(2.6 / tanV, 4.2 / (tanV * aspect)) * 1.25;
-    wantTarget.set(cx + clampN(p.x - cx, -1.5, 1.5), 1.35, .2);
+    wantTarget.set(cx + clampN(p.x - cx, -4, 4), 1.35, .2);
     wantPos.copy(wantTarget).addScaledVector(new THREE.Vector3(0, .25, 1).normalize(), d);
   } else if (mode === 'room') {
     // detrás de Bizcocho, a poca altura
@@ -807,6 +862,7 @@ toys = createToys({
   scene, dog, nav, cxOf, roomIndex, fixtures, tasks, burst, emojis, hearts, emit, state, mischief, things, knock, dogRoom,
 });
 
+
 climb = createClimb({
   dog, nav, cxOf, roomIndex, dogRoom, things, knock, tasks, care, burst, clearErrands,
   onTop: (s) => { if (s.rip && badges.wants('rip', s.rip)) care.pointAt(furnitureSpot(), 7); },
@@ -825,6 +881,13 @@ badges = createBadges({
   floorAhead: () => { const cx = cxOf(current); return new THREE.Vector3(cx + (dog.root.position.x > cx ? -2.5 : 2.5), .3, 1.5); },
   celebrate: () => { sfx.fanfare(); startConfetti(); dog.happy(3); },
 });
+
+// sombras de contacto y luz de las ventanas, cuando ya está todo colocado
+ROOMS.forEach((r, i) => nav.boxes(i).forEach(b => {
+  if (b.min.y > .2) return;
+  const s = contact(b.max.x - b.min.x, b.max.z - b.min.z); s.position.x = (b.min.x + b.max.x) / 2; s.position.z = (b.min.z + b.max.z) / 2; scene.add(s);
+}));
+const sunbeams = createDaylight(scene, daylight);
 
 // ---------- Toques ----------
 const ray = new THREE.Raycaster();
@@ -846,7 +909,7 @@ function floorUnder() {
 // ¿Un tabique tapa esta cosa de la habitación de al lado?
 function behindWall(p, ri) {
   const c = camera.position, wall = cxOf(ri) + (p.x > c.x ? -1 : 1) * STEP / 2, k = (wall - c.x) / (p.x - c.x);
-  return k > 0 && k < 1 && c.z + (p.z - c.z) * k < .4;
+  return k > 0 && k < 1 && c.z + (p.z - c.z) * k < DIVIDER;
 }
 // Un toque actúa al levantar el dedo; si se arrastra, gira la cámara; si se deja el dedo en el suelo, Bizcocho corre hacia él.
 const HOLD = .3;
@@ -1019,6 +1082,8 @@ function loop() {
   tasks.update(dt);
   toys.update(dt);
   climb.update(dt);
+  sunbeams.update(dt, dog.root.position.x, dogRoom() === GARDEN ? 0 : 1 - (care.night || 0));
+  flames.forEach((f, j) => f.children.forEach((c, i) => { const w = Math.sin(now / 90 + i * 2.1 + j) * .5 + Math.sin(now / 53 + i) * .5; c.scale.set(1 + w * .12, 1 + w * .28, 1); c.position.x += (-.33 + i * .11 + w * .02 - c.position.x) * .5; }));
   parrot.goTo(Math.max(0, current)); parrot.update(dt);
   badges.update(dt);
   stepRun(dt);

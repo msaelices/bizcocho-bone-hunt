@@ -6,7 +6,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const FLIGHT = 1.5; // segundos de una percha a otra
 
 // Percha de cada habitación: [x, z, altura]
-const PERCHES = { salon: [-1.35, -3.1, 1.25], cocina: [-2.3, -3.1, 1.25], cuarto: [-1.4, -3.1, 1.25], bano: [0, -3, 1.25], armario: [.1, -1.5, .5], jardin: [2.1, -3.1, 1.25] };
+const PERCHES = { salon: [-1.35, -3.1, 1.25], cocina: [-2.3, -3.1, 1.25], cuarto: [-1.4, -3.1, 1.25], bano: [0, -3, 1.25], juegos: [-.9, -3.1, 1.25], armario: [.1, -1.5, .5], jardin: [2.1, -3.1, 1.25] };
 
 function makePerch(h) {
   const wood = mat('#a8703f', { roughness: .8 }), dark = mat('#7d4f2a', { roughness: .8 });

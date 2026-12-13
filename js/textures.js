@@ -18,91 +18,6 @@ function canvasTex(w, h, draw, repeat = [1, 1]) {
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 export const tex = {
-  wood: (a = '#d9a066', b = '#c4884c') => canvasTex(512, 512, (g, w, h) => {
-    const rows = 6;
-    for (let i = 0; i < rows; i++) {
-      const y = i * h / rows;
-      let x = -rnd(0, 200);
-      while (x < w) {
-        const len = rnd(180, 320);
-        g.fillStyle = i % 2 ? a : b;
-        g.fillRect(x, y, len, h / rows);
-        g.globalAlpha = .12;
-        for (let k = 0; k < 6; k++) {
-          g.strokeStyle = '#7a4a22';
-          g.beginPath();
-          const yy = y + rnd(6, h / rows - 6);
-          g.moveTo(x, yy); g.bezierCurveTo(x + len / 3, yy + rnd(-6, 6), x + 2 * len / 3, yy + rnd(-6, 6), x + len, yy);
-          g.stroke();
-        }
-        g.globalAlpha = 1;
-        g.fillStyle = 'rgba(80,40,10,.35)';
-        g.fillRect(x, y, 3, h / rows);
-        x += len;
-      }
-      g.fillStyle = 'rgba(80,40,10,.3)';
-      g.fillRect(0, y, w, 3);
-    }
-  }, [2, 2]),
-
-  tiles: (a = '#ffffff', b = '#8fd3ff') => canvasTex(256, 256, (g, w, h) => {
-    const n = 4, s = w / n;
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-      g.fillStyle = (i + j) % 2 ? a : b;
-      g.fillRect(i * s, j * s, s, s);
-    }
-    g.strokeStyle = 'rgba(0,0,0,.08)'; g.lineWidth = 3;
-    for (let i = 0; i <= n; i++) { g.beginPath(); g.moveTo(i * s, 0); g.lineTo(i * s, h); g.moveTo(0, i * s); g.lineTo(w, i * s); g.stroke(); }
-  }, [5, 4]),
-
-  carpet: (a = '#c7a6ff', b = '#b893f7') => canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = a; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2500; i++) {
-      g.fillStyle = Math.random() < .5 ? b : 'rgba(255,255,255,.12)';
-      g.fillRect(rnd(0, w), rnd(0, h), 2, 2);
-    }
-  }, [6, 5]),
-
-  stripesWall: (a, b) => canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = a; g.fillRect(0, 0, w, h);
-    g.fillStyle = b;
-    for (let i = 0; i < 4; i++) g.fillRect(i * 64, 0, 28, h);
-  }, [8, 3]),
-
-  dotsWall: (a, b) => canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = a; g.fillRect(0, 0, w, h);
-    g.fillStyle = b;
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-      g.beginPath(); g.arc(i * 64 + (j % 2) * 32 + 16, j * 64 + 32, 10, 0, 7); g.fill();
-    }
-  }, [8, 3]),
-
-  starsWall: (a, b) => canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = a; g.fillRect(0, 0, w, h);
-    g.fillStyle = b;
-    const star = (x, y, r) => {
-      g.beginPath();
-      for (let i = 0; i < 10; i++) {
-        const ang = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * .45 : r;
-        g.lineTo(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr);
-      }
-      g.fill();
-    };
-    star(64, 64, 22); star(192, 160, 18); star(110, 210, 12); star(210, 40, 10);
-  }, [7, 3]),
-
-  heartsWall: (a, b) => canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = a; g.fillRect(0, 0, w, h);
-    g.fillStyle = b;
-    const heart = (x, y, s) => {
-      g.beginPath(); g.moveTo(x, y + s * .9);
-      g.bezierCurveTo(x - s * 1.4, y, x - s * .6, y - s * .9, x, y - s * .2);
-      g.bezierCurveTo(x + s * .6, y - s * .9, x + s * 1.4, y, x, y + s * .9);
-      g.fill();
-    };
-    heart(64, 70, 22); heart(192, 190, 22); heart(190, 60, 12); heart(70, 200, 12);
-  }, [7, 3]),
-
   painting: () => canvasTex(256, 200, (g, w, h) => {
     const sky = g.createLinearGradient(0, 0, 0, h);
     sky.addColorStop(0, '#7cc8ff'); sky.addColorStop(1, '#d8f1ff');
@@ -131,6 +46,13 @@ export const tex = {
       else g.fillRect(0, i * h / n, w, h / n / 2);
     }
   }),
+
+  tvShow: () => (tex._tv ||= canvasTex(512, 288, (g, w, h) => {
+    const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#59b6e8'); s.addColorStop(1, '#d9f2ff'); g.fillStyle = s; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#7bc96f'; g.fillRect(0, 170, w, 118); g.fillStyle = '#d98a5b'; g.beginPath(); g.ellipse(256, 238, 250, 46, 0, 0, 7); g.fill();
+    [[110, 220, '#f3d9a4'], [235, 236, '#8b5a2b'], [370, 222, '#fff']].forEach(([x, y, c]) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, 36, 20, 0, 0, 7); g.fill(); g.beginPath(); g.arc(x + 36, y - 20, 18, 0, 7); g.fill(); [-24, -10, 12, 26].forEach(d => g.fillRect(x + d - 4, y + 10, 8, 22)); g.fillStyle = '#21140c'; g.beginPath(); g.arc(x + 42, y - 24, 3.5, 0, 7); g.fill(); });
+    g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(440, 56, 28, 0, 7); g.fill();
+  })),
 
   beachball: () => canvasTex(256, 128, (g, w, h) => {
     const cols = ['#ff4f7b', '#ffd23f', '#3d8bfd', '#66d17a', '#ff9f43', '#ffffff'];
@@ -162,14 +84,6 @@ export const tex = {
     g.fillStyle = '#7bd389'; g.beginPath(); g.ellipse(128, h + 20, 200, 70, 0, 0, 7); g.fill();
   }),
 
-  grass: () => canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = '#7ccf5f'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2600; i++) {
-      const x = rnd(0, w), y = rnd(0, h);
-      g.strokeStyle = ['#69bd4e', '#8fdc70', '#5fb147'][i % 3]; g.lineWidth = 2; g.globalAlpha = .6;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-4, 4), y - rnd(6, 14)); g.stroke();
-    }
-  }, [12, 12]),
   crack: () => canvasTex(256, 384, (g, w, h) => {
     const cx = w * .5, cy = h * .5, rays = 13;
     g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 3;

@@ -20,7 +20,7 @@ con una oreja marrón y una mancha en el ojo que ha perdido **10 huesos** por la
   - 🏅 abre el álbum. Las insignias que faltan salen en gris: al tocar una, Kiko la pide.
   - Cada insignia enciende una almohadilla de la huella y con cuatro hay fiesta. Con las 24 se puede volver a empezar.
 - **De una habitación a otra**: deja el dedo puesto en el suelo y Bizcocho corre hacia él, cruzando las habitaciones. También vale
-  tocar el suelo de la habitación de al lado, o los botones de abajo: 🛋️ salón, 🍳 cocina, 🛏️ dormitorio, 🛁 baño, 👚 armario y 🌳 jardín.
+  tocar el suelo de la habitación de al lado, o los botones de abajo: 🛋️ salón, 🍳 cocina, 🛏️ dormitorio, 🛁 baño, 🧸 sala de juegos, 👚 armario y 🌳 jardín.
 - **Jardín**: se sale por la puerta de cristal del salón, y antes hay que romperla. Toca la bola azul para que Bizcocho la coja y
   después la puerta para que la lance: al segundo golpe se rompe. En el jardín hay gnomos, flores y montones de tierra para cavar.
   La bola también se puede lanzar a cualquier otra cosa.
@@ -64,6 +64,9 @@ Si la tablet no puede mostrar 3D, hay una versión clásica en 2D en `clasico/`.
 
 - `index.html`, `css/style.css`: página e interfaz.
 - `js/main.js`: casa, cámara, física de los objetos, huesos, toques y pistas.
+- `js/house.js`: medidas de la casa.
+- `js/surfaces.js`: tarimas, baldosas, papel pintado, telas y madera con relieve, y sombras de contacto.
+- `js/decor.js`: muebles y adornos de cada habitación, y la luz de las ventanas.
 - `js/mischief.js`: trastadas (romper, morder, papel, huellas) y la vuelta de mamá.
 - `js/parrot.js`: Kiko, el loro, y sus perchas.
 - `js/badges.js`: lo que pide Kiko, las insignias y el álbum.

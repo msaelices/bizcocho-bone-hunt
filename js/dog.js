@@ -3,8 +3,9 @@
 import * as THREE from '../vendor/three.min.js';
 import { mat, mesh, G } from './models.js';
 import { tex } from './textures.js';
+import { fur } from './surfaces.js';
 
-const furMat = (c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: .9, sheen: 1, sheenColor: new THREE.Color('#fff3d6'), sheenRoughness: .45 });
+const furMat = (c) => new THREE.MeshPhysicalMaterial({ color: c, ...fur(), roughness: .9, sheen: 1, sheenColor: new THREE.Color('#fff3d6'), sheenRoughness: .45 });
 const FUR = furMat('#f3d9a4');
 const CREAM = furMat('#fff4e0');
 const SPOT = furMat('#8b5a2b');

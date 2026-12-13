@@ -1,5 +1,6 @@
 // Pelusa: el relleno de cojines y peluches se queda por el suelo y vuela cuando Bizcocho pasa.
 import * as THREE from '../vendor/three.min.js';
+import { LIM_X, LIM_Z } from './house.js';
 
 const MAX = 450, R = .07;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -61,8 +62,8 @@ export function createFluff({ scene, dog, cxOf }) {
       f.p.addScaledVector(f.v, dt);
       f.r.x += f.v.z * dt * 3; f.r.z -= f.v.x * dt * 3;
       const cx = cxOf(f.room), y = R * f.s;
-      f.p.x = Math.max(cx - 4.7, Math.min(cx + 4.7, f.p.x));
-      f.p.z = Math.max(-3.75, Math.min(3.6, f.p.z));
+      f.p.x = Math.max(cx - LIM_X, Math.min(cx + LIM_X, f.p.x));
+      f.p.z = Math.max(LIM_Z[0], Math.min(LIM_Z[1], f.p.z));
       if (f.p.y < y) { f.p.y = y; f.v.set(0, 0, 0); f.rest = true; }
     }
     if (!dirty) return;

@@ -1,5 +1,6 @@
 // Cuidados de Bizcocho: necesidades, comer, beber, pipí, dormir, baño, caricias y pelota.
 import * as THREE from '../vendor/three.min.js';
+import { LIM_X } from './house.js';
 import { PROPS } from './models.js';
 import { tex, emojiTex } from './textures.js';
 import { sfx } from './audio.js';
@@ -294,7 +295,7 @@ export function createCare(ctx) {
     if (ball.parent !== scene) scene.add(ball);
     ball.position.set(cx + rand(-1, 1), 2.8, 3.4);
     const T = .9, g = 14;
-    const tx = cx + rand(-3.5, 3.5), tz = rand(-1.8, 1.2);
+    const tx = cx + rand(-5, 5), tz = rand(-1.8, 1.2);
     ballS.vel.set((tx - ball.position.x) / T, (.16 - ball.position.y + .5 * g * T * T) / T, (tz - ball.position.z) / T);
     ballS.active = true;
     sfx.throwBall();
@@ -325,7 +326,7 @@ export function createCare(ctx) {
       ballS.vel.x *= .85; ballS.vel.z *= .85;
       if (Math.abs(ballS.vel.y) < .4) ballS.vel.y = 0;
     }
-    const cx = cxOf(ballS.room), lim = 4.6;
+    const cx = cxOf(ballS.room), lim = LIM_X - .2;
     if (ball.position.x < cx - lim) { ball.position.x = cx - lim; ballS.vel.x = Math.abs(ballS.vel.x) * .6; }
     if (ball.position.x > cx + lim) { ball.position.x = cx + lim; ballS.vel.x = -Math.abs(ballS.vel.x) * .6; }
     if (ball.position.z < -3.6) { ball.position.z = -3.6; ballS.vel.z = Math.abs(ballS.vel.z) * .6; }
@@ -535,5 +536,5 @@ export function createCare(ctx) {
     for (let i = puddles.length - 1; i >= 0; i--) if (ri == null || puddles[i].room === ri) { scene.remove(puddles[i].g); puddles.splice(i, 1); }
   }
 
-  return { peeAt, pointAt, puddleCount, clearPuddles, update, pickables, interrupt, busy, rub, rubEnd, throwBall, wake, scrub, onRoomChange, reset, get activity() { return act; } };
+  return { get night() { return ctx.nightK || 0; }, peeAt, pointAt, puddleCount, clearPuddles, update, pickables, interrupt, busy, rub, rubEnd, throwBall, wake, scrub, onRoomChange, reset, get activity() { return act; } };
 }
