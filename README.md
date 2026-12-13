@@ -9,17 +9,22 @@ con una oreja marrón y una mancha en el ojo que ha perdido **10 huesos** por la
 - **Toca el hueso** que brilla para guardarlo. La huella de arriba lleva la cuenta.
 - **Toca a Bizcocho** para que ladre y dé saltitos. Toca el suelo y va hacia allí, rodeando los muebles.
 - La cámara le sigue de cerca. **Arrastra el dedo** para mirar alrededor.
-- **Kiko, el loro**, pide trastadas en voz alta y da una **insignia** por cada una. Hay 20: destrozar un cojín, explotar el globo,
+- **Kiko, el loro**, pide trastadas en voz alta y da una **insignia** por cada una. Hay 24: destrozar un cojín, explotar el globo,
   hacerse pipí en la alfombra, que mamá pille a Bizcocho con todo hecho un desastre... Vuela a su percha de la habitación donde esté Bizcocho.
   - Al tocar a Kiko o su bocadillo, repite lo que quiere y enseña dónde es.
   - Cualquier trastada de la lista vale, aunque no sea la que pide en ese momento.
   - 🏅 abre el álbum. Las insignias que faltan salen en gris: al tocar una, Kiko la pide.
-  - Cada insignia enciende una almohadilla de la huella y con cuatro hay fiesta. Con las 20 se puede volver a empezar.
+  - Cada insignia enciende una almohadilla de la huella y con cuatro hay fiesta. Con las 24 se puede volver a empezar.
 - **De una habitación a otra**: deja el dedo puesto en el suelo y Bizcocho corre hacia él, cruzando las habitaciones. También vale
   tocar el suelo de la habitación de al lado, o los botones de abajo: 🛋️ salón, 🍳 cocina, 🛏️ dormitorio, 🛁 baño, 👚 armario y 🌳 jardín.
 - **Jardín**: se sale por la puerta de cristal del salón, y antes hay que romperla. Toca la bola azul para que Bizcocho la coja y
   después la puerta para que la lance: al segundo golpe se rompe. En el jardín hay gnomos, flores y montones de tierra para cavar.
   La bola también se puede lanzar a cualquier otra cosa.
+- **Cosas que funcionan** al tocarlas:
+  - Dormitorio: un **piano** de colores que toca saltando por las teclas.
+  - Cocina: la **nevera** se abre y Bizcocho se come lo que cae; la **lavadora** llena todo de pompas, que explota al pasar.
+  - Baño: el **lavabo** se desborda y deja un charco para chapotear (otro toque cierra el grifo); del **váter** bebe.
+  - Jardín: **cama elástica**, **aspersor**, **caseta** donde esconderse y **pájaros** que salen volando si se acerca.
 - 🛁 **Baño**: bañera, ducha, váter y un empapador para el pipí.
 - **Cuidar a Bizcocho**: cuando necesita algo aparece un bocadillo sobre su cabeza
   (🍖 hambre, 💧 sed, 💦 pipí, 💤 sueño, 🛁 sucio, 🎾 aburrido). Al tocarlo se va a la habitación
@@ -59,6 +64,8 @@ Si la tablet no puede mostrar 3D, hay una versión clásica en 2D en `clasico/`.
 - `js/parrot.js`: Kiko, el loro, y sus perchas.
 - `js/badges.js`: lo que pide Kiko, las insignias y el álbum.
 - `js/garden.js`: el jardín, la puerta de cristal y la bola.
+- `js/toys.js`: piano, nevera, lavadora, lavabo, cama elástica y demás cosas que funcionan.
+- `js/tasks.js`: los pasos de lo que Bizcocho está haciendo, y cómo se cortan.
 - `js/nav.js`: por dónde puede andar Bizcocho.
 - `js/fluff.js`: la pelusa del suelo.
 - `js/care.js`: necesidades y cuidados (comer, beber, pipí, baño, dormir, pelota, caricias).
