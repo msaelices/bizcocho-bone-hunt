@@ -197,7 +197,7 @@ export function createBadges({ state, save, things, restore, showRoom, getRoom, 
 
   // Lo que se puede tocar solo mientras Kiko lo pide
   function pickables(room) {
-    const list = [{ c: parrot.center(), r: .55, bias: .5, tap: guide }];
+    const list = room === getRoom() ? [{ c: parrot.center(), r: .55, bias: .5, tap: guide }] : [];
     if (M[S.now].id === 'pee' && !banner.hidden && room === 'salon') list.push({ c: spot('rug'), r: .9, bias: -1, tap: () => care.peeAt(spot('rug')) });
     return list;
   }

@@ -468,7 +468,8 @@ dog.root.traverse(o => { if (o.isMesh && o.material && !o.material.transparent) 
 dog.root.position.set(-1.5, 0, 1.2);
 scene.add(dog.root);
 
-function dogRoom() { return Math.round(dog.root.position.x / STEP); }
+function roomAt(x) { return clampN(Math.round(x / STEP), 0, ROOMS.length - 1); }
+function dogRoom() { return roomAt(dog.root.position.x); }
 function walkDog(target, speed = 3.2, onArrive = null) {
   const ri = current;
   nav.clamp(target, ri);
@@ -478,7 +479,8 @@ function walkDog(target, speed = 3.2, onArrive = null) {
     const z = 1.8, side = Math.sign(cxOf(ri) - from.x);
     const out = new THREE.Vector3(from.x, 0, Math.max(z, from.z));
     const entry = new THREE.Vector3(cxOf(ri) - side * (ROOM_W / 2 - .8), 0, z);
-    pts.push(...nav.route(dogRoom(), from, out), entry, ...nav.route(ri, entry, target));
+    if (from.z < z - .05) pts.push(...nav.route(dogRoom(), from, out));
+    pts.push(entry, ...nav.route(ri, entry, target));
     speed = Math.max(speed, Math.abs(target.x - from.x) / 1.6);
   } else pts.push(...nav.route(ri, from, target));
   dog.goTo(pts, speed, onArrive);
@@ -549,17 +551,17 @@ function stepErrands(dt) {
 let asideT = 0;
 const ASIDE = [0, .8, 1.6].flatMap(z => [0, .9, -.9, 1.5, -1.5, 2.2, -2.2].map(x => [x, z])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
 function stepAside(dt) {
-  if (mode !== 'room' || errand || errands.length || dog.path.length || rubbing || dog.jumpT > 0 || dog.pose !== 'stand'
+  if (mode !== 'room' || errand || errands.length || dog.path.length || rubbing || drag || dog.jumpT > 0 || dog.pose !== 'stand'
     || care.busy() || mischief.busy() || mischief.momHere()) { asideT = 0; return; }
   if ((asideT += dt) < .6) return;
   asideT = -1.5;
   const spots = [...bones.filter(b => b.room === current).map(b => b.holder.position),
     ...things.filter(t => t.room === current && t.state === 'down').map(t => thingCenter(t, new THREE.Vector3())),
     ...care.pickables(current).map(c => c.c).filter(p => p.y < .5)]; // cuencos, camita, empapador...
-  const cx = cxOf(current), here = dog.root.position, depth = camera.position.z - here.z;
+  const here = dog.root.position, depth = camera.position.z - here.z;
   // ¿la línea de la cámara a la cosa pasa por el perrito si se pone en (x, z)?
   const hidden = (x, z) => spots.reduce((sum, p) => {
-    const camX = cx + clampN(x - cx, -3.4, 3.4), camZ = z + depth;
+    const camX = clampN(x, ...lookLimits(current, z)), camZ = z + depth;
     if (Math.hypot(p.x - x, p.z - z) < .5) return sum + 2; // justo encima
     if (p.z > z) return sum;
     const k = (camZ - z) / (camZ - p.z);
@@ -594,6 +596,11 @@ let focusAt = null, focusT = 0;
 function focus(pos, sec = 1.8) { focusAt = pos.clone(); focusT = sec; }
 let wantFov = 40;
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+// Hasta dónde se mueve la cámara a los lados: en el paso de delante se asoma a la habitación vecina
+function lookLimits(ri, z) {
+  const out = THREE.MathUtils.smoothstep(z, -.2, .8) * (STEP / 2 - 3.4), cx = cxOf(ri);
+  return [cx - 3.4 - (ri > 0 ? out : 0), cx + 3.4 + (ri < ROOMS.length - 1 ? out : 0)];
+}
 function computeView() {
   const { w, h } = viewport();
   const aspect = w / h;
@@ -609,11 +616,12 @@ function computeView() {
   } else if (mode === 'room') {
     // detrás de Bizcocho, a poca altura
     const d = Math.max(bathing ? 5.4 : 4.5, 2.3 / (tanV * aspect));
-    wantTarget.set(cx + clampN(p.x - cx, -3.4, 3.4), bathing ? 1.7 : .95, p.z - .3);
+    const [left, right] = lookLimits(dogRoom(), p.z);
+    wantTarget.set(clampN(p.x, left, right), bathing ? 1.7 : .95, p.z - .3);
     wantTarget.y += dog.body.position.y * DOG_SCALE * .4; // acompaña los saltos altos
-    if (focusT > 0) { wantTarget.x += (cx + clampN(focusAt.x - cx, -3.4, 3.4) - wantTarget.x) * .75; wantTarget.z += (Math.max(-2.4, focusAt.z) - wantTarget.z) * .5; }
+    if (focusT > 0) { wantTarget.x += (clampN(focusAt.x, left, right) - wantTarget.x) * .75; wantTarget.z += (Math.max(-2.4, focusAt.z) - wantTarget.z) * .5; }
     wantPos.set(Math.sin(lookYaw) * d, d * .24, Math.cos(lookYaw) * d).add(wantTarget);
-    wantPos.x = cx + clampN(wantPos.x - cx, -4.6, 4.6); // sin atravesar las paredes
+    wantPos.x = clampN(wantPos.x, left - 1.2, right + 1.2); // sin atravesar las paredes
   } else {
     // primer plano del perrito (intro, armario, fiesta)
     const portrait = aspect < 1;
@@ -636,18 +644,30 @@ function renderBones() {
   el.classList.remove('bump'); void el.getBoundingClientRect(); if (n) el.classList.add('bump');
 }
 
+function setRoom(ri, m) {
+  current = ri; mode = m;
+  document.querySelectorAll('.room-btn').forEach(b => b.classList.toggle('active', b.dataset.room === ROOMS[ri].id));
+  $('#wpanel').hidden = mode !== 'wardrobe';
+  $('#tidy').hidden = mode === 'wardrobe';
+  $('#ball').hidden = mode === 'wardrobe';
+}
+// Pasar a otra habitación a pie: Bizcocho sigue su camino y la cámara va con él
+function enterRoom(ri) {
+  if (ri === current && mode === 'room') return;
+  if (ri !== current) care.onRoomChange(ri);
+  clearErrands(); focusT = 0;
+  setRoom(ri, 'room');
+  resetIdle();
+}
+function walkTo(p, speed) { enterRoom(roomAt(p.x)); walkDog(p.clone(), speed); }
+
 function showRoom(id) {
   const ri = roomIndex[id];
   const changed = ri !== current || mode !== 'room' && mode !== 'wardrobe';
   if (care) care.onRoomChange(ri);
   clearErrands();
   lookYaw = 0; focusT = 0;
-  current = ri;
-  mode = id === 'armario' ? 'wardrobe' : 'room';
-  document.querySelectorAll('.room-btn').forEach(b => b.classList.toggle('active', b.dataset.room === id));
-  $('#wpanel').hidden = mode !== 'wardrobe';
-  $('#tidy').hidden = mode === 'wardrobe';
-  $('#ball').hidden = mode === 'wardrobe';
+  setRoom(ri, id === 'armario' ? 'wardrobe' : 'room');
   if (mode === 'wardrobe') {
     renderWardrobe();
     walkDog(new THREE.Vector3(cxOf(ri), 0, .7), 4);
@@ -746,15 +766,49 @@ const ndc = new THREE.Vector2();
 const sphere = new THREE.Sphere();
 const hitPt = new THREE.Vector3();
 const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-// Un toque actúa al levantar el dedo; si se arrastra, gira la cámara.
-let drag = null; // { id, x, y, yaw, moved, tap }
+const backPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 3.5);
+function aim(x, y) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+}
+// Punto del suelo bajo el dedo; si apunta a la pared, el pie de la pared
+function floorUnder() {
+  if ((ray.ray.intersectPlane(floorPlane, hitPt) && hitPt.z > -3.5) || ray.ray.intersectPlane(backPlane, hitPt)) return hitPt.clone().setY(0);
+  return null;
+}
+// ¿Un tabique tapa esta cosa de la habitación de al lado?
+function behindWall(p, ri) {
+  const c = camera.position, wall = cxOf(ri) + (p.x > c.x ? -1 : 1) * STEP / 2, k = (wall - c.x) / (p.x - c.x);
+  return k > 0 && k < 1 && c.z + (p.z - c.z) * k < .4;
+}
+// Un toque actúa al levantar el dedo; si se arrastra, gira la cámara; si se deja el dedo en el suelo, Bizcocho corre hacia él.
+const HOLD = .3;
+let drag = null; // { id, x, y, yaw, moved, tap, floor, held, run }
+function leaveForWalk() {
+  const act = care.activity;
+  if (act && act.type === 'pee') return false;
+  clearErrands(); focusT = 0;
+  if (mischief.busy()) mischief.stop();
+  if (act) care.interrupt();
+  return true;
+}
+function stepRun(dt) {
+  if (!drag || !drag.floor || drag.moved || mischief.momHere()) return;
+  drag.held += dt;
+  if (!drag.run) { if (drag.held < HOLD || !leaveForWalk()) return; drag.run = true; drag.next = 0; }
+  resetIdle();
+  if ((drag.next -= dt) > 0) return;
+  drag.next = .15;
+  aim(drag.x, drag.y);
+  const p = floorUnder();
+  if (p && Math.hypot(p.x - dog.root.position.x, p.z - dog.root.position.z) > .4) walkTo(p, 5);
+}
 renderer.domElement.addEventListener('pointerdown', (ev) => {
   if (drag) return;
   if (mode !== 'room' && mode !== 'wardrobe') return;
   audio(); resetIdle();
-  const r = renderer.domElement.getBoundingClientRect();
-  ndc.set((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1);
-  ray.setFromCamera(ndc, camera);
+  aim(ev.clientX, ev.clientY);
   let best = null, bestD = Infinity;
   const consider = (center, radius, kind, ref, bias = 0) => {
     sphere.set(center, radius);
@@ -765,19 +819,28 @@ renderer.domElement.addEventListener('pointerdown', (ev) => {
   };
   const momHere = mischief.momHere();
   if (mode === 'room' && !momHere) {
-    mischief.pickables(current).forEach(c => consider(c.c, c.r, 'care', c, c.bias));
-    bones.filter(b => b.room === current).forEach(b => consider(b.holder.position, .6, 'bone', b, 1.5));
-    things.filter(t => t.room === current && t.g.visible && t.state !== 'gone').forEach(t => consider(thingCenter(t, new THREE.Vector3()), t.radius, 'thing', t, .9)); // por delante de la bañera y los muebles grandes
-    care.pickables(current).forEach(c => consider(c.c, c.r, 'care', c, .2));
-    badges.pickables(ROOMS[current].id).forEach(c => consider(c.c, c.r, 'care', c, c.bias));
+    // la habitación de ahora y las de al lado, si se ven
+    const here = dogRoom();
+    for (const ri of new Set([current, here, here - 1, here + 1])) {
+      if (!ROOMS[ri]) continue;
+      const see = (p) => ri === here || !behindWall(p, ri);
+      const add = (c, bias = 0) => see(c.c) && consider(c.c, c.r, 'care', { tap: () => { enterRoom(ri); c.tap(); } }, c.bias ?? bias);
+      mischief.pickables(ri).forEach(c => add(c));
+      bones.filter(b => b.room === ri && see(b.holder.position)).forEach(b => consider(b.holder.position, .6, 'bone', b, 1.5));
+      things.filter(t => t.room === ri && t.g.visible && t.state !== 'gone').forEach(t => { const c = thingCenter(t, new THREE.Vector3()); if (see(c)) consider(c, t.radius, 'thing', t, .9); }); // por delante de la bañera y los muebles grandes
+      care.pickables(ri).forEach(c => add(c, .2));
+      badges.pickables(ROOMS[ri].id).forEach(c => add(c));
+      if (ROOMS[ri].id === 'armario') add({ c: new THREE.Vector3(cxOf(ri), 1.3, -2.9), r: 1.3, bias: -1, tap: () => showRoom('armario') });
+    }
   }
   [.32, .72].forEach(y => consider(v3.copy(dog.root.position).add(new THREE.Vector3(0, y, .05)), .36, 'dog', dog, 1)); // ajustado, para no quitarle el toque a lo que tiene al lado
   const act = care.activity;
   if (best) {
-    if (best.kind === 'bone') onTap(ev, () => { if (bones.includes(best.ref)) collectBone(best.ref); });
+    if (best.kind === 'bone') onTap(ev, () => { if (bones.includes(best.ref)) { enterRoom(best.ref.room); collectBone(best.ref); } });
     else if (best.kind === 'thing') onTap(ev, () => {
       // Bizcocho va hasta allí: la tira o, si ya está en el suelo, la destroza
       if (care.activity && ['sleep', 'bath'].includes(care.activity.type)) care.interrupt();
+      enterRoom(best.ref.room);
       askKnock(best.ref);
     });
     else if (best.kind === 'care') onTap(ev, () => best.ref.tap());
@@ -791,24 +854,19 @@ renderer.domElement.addEventListener('pointerdown', (ev) => {
     return;
   }
   if (momHere) return;
-  if (mode !== 'room') return;
-  const onFloor = ray.ray.intersectPlane(floorPlane, hitPt) && hitPt.clone();
+  const p = floorUnder();
   onTap(ev, () => {
-    if (!onFloor) return;
-    const act = care.activity;
-    clearErrands(); focusT = 0;
-    if (mischief.busy()) mischief.stop();
-    if (act && (act.type === 'bath' || act.type === 'sleep' || act.type === 'eat' || act.type === 'goto')) care.interrupt();
-    else if (act && act.type === 'pee') return;
-    else if (act) care.interrupt();
-    walkDog(onFloor, 3.4);
+    if (!p || !leaveForWalk()) return;
+    walkTo(p, 3.4);
     sfx.step();
   });
+  drag.floor = true;
 });
-function onTap(ev, tap) { drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, yaw: lookYaw, moved: false, tap }; }
+function onTap(ev, tap) { drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, yaw: lookYaw, moved: false, held: 0, tap }; }
 let rubbing = null;
 renderer.domElement.addEventListener('pointermove', (ev) => {
   if (drag && ev.pointerId === drag.id) {
+    if (drag.run) { drag.x = ev.clientX; drag.y = ev.clientY; return; }
     const dx = ev.clientX - drag.x;
     if (Math.hypot(dx, ev.clientY - drag.y) > 24) drag.moved = true;
     if (drag.moved && mode === 'room') lookYaw = clampN(drag.yaw - dx / viewport().w * 2.4, -1.1, 1.1);
@@ -819,7 +877,7 @@ renderer.domElement.addEventListener('pointermove', (ev) => {
   care.rub(d);
 });
 const endRub = (ev) => {
-  if (drag && ev.pointerId === drag.id) { const d = drag; drag = null; if (!d.moved && ev.type === 'pointerup' && mode === 'room' && !mischief.momHere()) d.tap(); }
+  if (drag && ev.pointerId === drag.id) { const d = drag; drag = null; if (!d.moved && !d.run && ev.type === 'pointerup' && (mode === 'room' || mode === 'wardrobe') && !mischief.momHere()) d.tap(); }
   if (rubbing) care.rubEnd(); rubbing = null;
 };
 renderer.domElement.addEventListener('pointerup', endRub);
@@ -869,10 +927,9 @@ function loop() {
   camera.position.copy(camPos); camera.lookAt(camTarget);
   if (Math.abs(camera.fov - wantFov) > .01) { camera.fov += (wantFov - camera.fov) * k; camera.updateProjectionMatrix(); }
   if (focusT > 0) focusT -= dt;
-  if (dog.path.length && !drag) lookYaw *= 1 - Math.min(1, dt * 1.2); // al andar, vuelve a mirar de frente
+  if (dog.path.length && (!drag || drag.run)) lookYaw *= 1 - Math.min(1, dt * 1.2); // al andar, vuelve a mirar de frente
 
-  const cx = cxOf(current);
-  const sx = mode === 'room' ? cx : dog.root.position.x;
+  const sx = mode === 'room' ? camTarget.x : dog.root.position.x;
   sun.position.set(sx + 4, 10, 7); sun.target.position.set(sx, 0, -1);
 
   dog.update(dt, camera.position);
@@ -885,6 +942,7 @@ function loop() {
   mischief.update(dt);
   parrot.goTo(Math.max(0, current)); parrot.update(dt);
   badges.update(dt);
+  stepRun(dt);
   stepErrands(dt);
   stepAside(dt);
 
