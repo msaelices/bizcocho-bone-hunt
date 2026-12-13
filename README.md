@@ -9,8 +9,12 @@ con una oreja marrón y una mancha en el ojo que ha perdido **10 huesos** por la
 - **Toca el hueso** que brilla para guardarlo. La huella de arriba lleva la cuenta.
 - **Toca a Bizcocho** para que ladre y dé saltitos. Toca el suelo y va hacia allí, rodeando los muebles.
 - La cámara le sigue de cerca. **Arrastra el dedo** para mirar alrededor.
-- **Misiones**: hay cuatro a la vez, una por almohadilla de la huella. El aviso morado dice la de ahora en voz alta;
-  al tocarlo la repite y enseña dónde es. Al completar las cuatro hay fiesta y salen otras.
+- **Kiko, el loro**, pide trastadas en voz alta y da una **insignia** por cada una. Hay 16: destrozar un cojín, explotar el globo,
+  hacerse pipí en la alfombra, que mamá pille a Bizcocho con todo hecho un desastre... Vuela a su percha de la habitación donde esté Bizcocho.
+  - Al tocar a Kiko o su bocadillo, repite lo que quiere y enseña dónde es.
+  - Cualquier trastada de la lista vale, aunque no sea la que pide en ese momento.
+  - 🏅 abre el álbum. Las insignias que faltan salen en gris: al tocar una, Kiko la pide.
+  - Cada insignia enciende una almohadilla de la huella y con cuatro hay fiesta. Con las 16 se puede volver a empezar.
 - Cambia de habitación con los botones de abajo: 🛋️ salón rosa, 🍳 cocina amarilla, 🛏️ dormitorio azul.
 - 🛁 **Baño**: bañera, ducha, váter y un empapador para el pipí.
 - **Cuidar a Bizcocho**: cuando necesita algo aparece un bocadillo sobre su cabeza
@@ -48,7 +52,8 @@ Si la tablet no puede mostrar 3D, hay una versión clásica en 2D en `clasico/`.
 - `index.html`, `css/style.css`: página e interfaz.
 - `js/main.js`: casa, cámara, física de los objetos, huesos, toques y pistas.
 - `js/mischief.js`: trastadas (romper, morder, papel, huellas) y la vuelta de mamá.
-- `js/missions.js`: las misiones y su aviso.
+- `js/parrot.js`: Kiko, el loro, y sus perchas.
+- `js/badges.js`: lo que pide Kiko, las insignias y el álbum.
 - `js/nav.js`: por dónde puede andar Bizcocho.
 - `js/fluff.js`: la pelusa del suelo.
 - `js/care.js`: necesidades y cuidados (comer, beber, pipí, baño, dormir, pelota, caricias).
