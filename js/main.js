@@ -487,6 +487,47 @@ function walkDogNear(p, off = .9, speed = 4.2) {
   if (t.x > dog.root.position.x) t.x -= .6; else t.x += .6;
   walkDog(t, speed);
 }
+
+// ---------- Encargos: Bizcocho va hasta cada cosa tocada y la tira al llegar ----------
+const errands = [];   // cosas tocadas que esperan su turno
+let errand = null;    // { t, path, hitT }: a por la que va ahora (hitT: ya ha llegado y está saltando)
+function askKnock(t) {
+  if (t.state !== 'rest' && t.state !== 'down') return;
+  if (t.state === 'rest') t.wiggle = .5; // se nota el toque aunque el perrito aún no haya llegado
+  sfx.step();
+  if ((errand && errand.t === t) || errands.includes(t)) return;
+  errands.push(t);
+}
+function clearErrands() {
+  errands.length = 0;
+  if (errand && errand.hitT != null) dog.faceLock = null;
+  errand = null;
+}
+function stepErrands(dt) {
+  if (mode !== 'room' || mischief.momHere()) { clearErrands(); return; }
+  if (errand && errand.hitT != null) {
+    errand.hitT -= dt;
+    if (errand.hitT > 0) return;
+    const { t } = errand;
+    errand = null;
+    if (!care.busy()) dog.faceLock = null;
+    if (t.state === 'rest') { knock(t); setTimeout(sfx.bark, 150); }
+    return;
+  }
+  // otra cosa le ha cambiado el camino (un hueso, la comida...): lo retoma después
+  if (errand && dog.path !== errand.path) { errands.unshift(errand.t); errand = null; }
+  if (errand || !errands.length || care.busy() || mischief.busy() || dog.jumpT > 0) return;
+  const t = errands.shift();
+  if (t.state === 'down') { mischief.chew(t); return; }
+  if (t.state !== 'rest') return;
+  walkDog(new THREE.Vector3(t.g.position.x, 0, t.g.position.z + .9), 6, () => {
+    if (!errand || errand.t !== t) return;
+    dog.faceLock = Math.atan2(t.g.position.x - dog.root.position.x, t.g.position.z - dog.root.position.z);
+    dog.jump();
+    errand.hitT = .25;
+  });
+  errand = { t, path: dog.path, hitT: null };
+}
 function petDog() {
   sfx.bark(); dog.happy(1.6);
   hearts(v3.copy(dog.root.position).add(new THREE.Vector3(0, 2, 0)));
@@ -537,6 +578,7 @@ function showRoom(id) {
   const ri = roomIndex[id];
   const changed = ri !== current || mode !== 'room' && mode !== 'wardrobe';
   if (care) care.onRoomChange(ri);
+  clearErrands();
   current = ri;
   mode = id === 'armario' ? 'wardrobe' : 'room';
   document.querySelectorAll('.room-btn').forEach(b => b.classList.toggle('active', b.dataset.room === id));
@@ -655,11 +697,9 @@ renderer.domElement.addEventListener('pointerdown', (ev) => {
   if (best) {
     if (best.kind === 'bone') collectBone(best.ref);
     else if (best.kind === 'thing') {
-      const t = best.ref;
-      // ya está en el suelo: ¡Bizcocho lo destroza!
-      if (t.state === 'down' && !care.busy() && mischief.chew(t)) return;
-      knock(t);
-      if (!care.busy() && !mischief.busy()) { walkDogNear(t.g.position, 1.1, 4.5); setTimeout(() => sfx.bark(), 350); }
+      // Bizcocho va hasta allí: la tira o, si ya está en el suelo, la destroza
+      if (act && act.type === 'sleep') care.wake();
+      askKnock(best.ref);
     } else if (best.kind === 'care') best.ref.tap();
     else {
       // tocar al perrito: despierta, se enjabona o ladra; arrastrar el dedo = caricias
@@ -672,6 +712,7 @@ renderer.domElement.addEventListener('pointerdown', (ev) => {
   }
   if (momHere) return;
   if (mode === 'room' && ray.ray.intersectPlane(floorPlane, hitPt)) {
+    clearErrands();
     if (mischief.busy()) mischief.stop();
     if (act && (act.type === 'bath' || act.type === 'sleep' || act.type === 'eat' || act.type === 'goto')) care.interrupt();
     else if (act && act.type === 'pee') return;
@@ -745,11 +786,12 @@ function loop() {
   stepConfetti(dt);
   care.update(dt);
   mischief.update(dt);
+  stepErrands(dt);
 
   if (mode === 'room') {
     idleT += dt; wanderT += dt;
     if (idleT > 12) { idleT = 0; hint(); }
-    if (care.busy() || mischief.busy() || mischief.momHere()) wanderT = 0;
+    if (care.busy() || mischief.busy() || mischief.momHere() || errand || errands.length) wanderT = 0;
     if (wanderT > 7 && !dog.path.length) {
       wanderT = 0;
       if (Math.random() < .6) walkDog(new THREE.Vector3(cx + rand(-3.5, 3.5), 0, rand(-.5, 2.8)), 2.2);
@@ -790,7 +832,7 @@ document.querySelectorAll('.room-btn').forEach(b => b.addEventListener('pointerd
   if (mode === 'win') return;
   if (roomIndex[b.dataset.room] !== current || mode !== (b.dataset.room === 'armario' ? 'wardrobe' : 'room')) showRoom(b.dataset.room);
 }));
-$('#tidy').addEventListener('pointerdown', () => { audio(); sfx.boing(); tidy(current); mischief.tidy(current); care.clearPuddles(current); });
+$('#tidy').addEventListener('pointerdown', () => { audio(); sfx.boing(); clearErrands(); tidy(current); mischief.tidy(current); care.clearPuddles(current); });
 $('#ball').addEventListener('pointerdown', () => { audio(); care.throwBall(); });
 const muteBtn = $('#mute');
 muteBtn.textContent = state.muted ? '🔇' : '🔊';

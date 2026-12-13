@@ -5,7 +5,7 @@ con una oreja marrón y una mancha en el ojo que ha perdido **10 huesos** por la
 
 ## Cómo se juega
 
-- **Toca las cosas** de la habitación para tirarlas al suelo. ¡Debajo de algunas hay un hueso!
+- **Toca las cosas** de la habitación para que Bizcocho vaya a tirarlas al suelo. ¡Debajo de algunas hay un hueso!
 - **Toca el hueso** que brilla para guardarlo. Arriba se ven los huesos encontrados.
 - **Toca a Bizcocho** para que ladre y dé saltitos. Toca el suelo y va hacia allí.
 - Cambia de habitación con los botones de arriba: 🛋️ salón rosa, 🍳 cocina amarilla, 🛏️ dormitorio azul.
