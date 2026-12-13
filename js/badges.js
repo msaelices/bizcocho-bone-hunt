@@ -30,6 +30,9 @@ const M = [
   { id: 'fridge', icon: '🧀', c: '#3d8bfd', text: '¡Asalta la nevera!', on: 'fridge', spot: 'fridge', room: 'cocina' },
   { id: 'washer', icon: '🫧', c: '#ff6fa3', text: '¡Pon la lavadora y llena la cocina de espuma!', on: 'washer', spot: 'washer', room: 'cocina' },
   { id: 'birds', icon: '🐦', c: '#ffb020', text: '¡Asusta a los pájaros del jardín!', on: 'birds', spot: 'birds', room: 'jardin' },
+  { id: 'pit', icon: '🔴', c: '#ff8a5c', text: '¡Tírate a la piscina de bolas!', on: 'pit', spot: 'pit', room: 'juegos' },
+  { id: 'tower', icon: '🧱', c: '#7a5cff', text: '¡Derriba la torre de bloques!', on: 'knock', arg: ['tower'], room: 'juegos' },
+  { id: 'tv', icon: '📺', c: '#3d8bfd', text: '¡Rompe la tele!', on: 'break', arg: ['tv'], room: 'salon' },
 ];
 const CHEERS = ['¡Ja, ja, ja! ¡Qué travieso!', '¡Menudo lío! ¡Me encanta!', '¡Toma insignia, granuja!', '¡Así se hace, Bizcocho!', '¡Qué desastre más bonito!'];
 const zeros = () => M.map(() => 0);
@@ -81,7 +84,7 @@ export function createBadges({ state, save, things, restore, showRoom, getRoom, 
 
   // Que siempre se pueda cumplir: repara lo que ya esté roto
   function prepare(m) {
-    if (m.on === 'break' || m.on === 'pop' || m.id === 'pan') {
+    if (m.on === 'break' || m.on === 'pop' || m.id === 'pan' || m.id === 'tower') {
       const all = things.filter(t => m.arg.includes(t.def.k));
       const ok = m.on === 'break' ? ['rest', 'down', 'fly'] : ['rest'];
       if (!all.some(t => t.roomId !== 'armario' && ok.includes(t.state))) restore(all[0]);
