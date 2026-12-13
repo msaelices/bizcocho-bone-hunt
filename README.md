@@ -64,8 +64,10 @@ a pantalla completa como una app. Se juega mejor en horizontal.
 
 ## Probar en local
 
-Basta con abrir `index.html` en el navegador, o servir la carpeta:
+Hay que servir la carpeta (abriendo `index.html` directamente el navegador no carga los módulos):
 
 ```sh
 python3 -m http.server 8000
 ```
+
+Y abrir http://localhost:8000.
