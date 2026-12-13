@@ -14,6 +14,7 @@ con una oreja marrón y una mancha en el ojo que ha perdido **10 huesos** por la
 - La cámara le sigue de cerca. **Arrastra el dedo** para mirar alrededor.
 - **Kiko, el loro**, pide trastadas en voz alta y da una **insignia** por cada una. Hay 24: destrozar un cojín, explotar el globo,
   hacerse pipí en la alfombra, que mamá pille a Bizcocho con todo hecho un desastre... Vuela a su percha de la habitación donde esté Bizcocho.
+  - De vez en cuando anima a portarse mal en general, sin pedir nada concreto.
   - Al tocar a Kiko o su bocadillo, repite lo que quiere y enseña dónde es.
   - Cualquier trastada de la lista vale, aunque no sea la que pide en ese momento.
   - 🏅 abre el álbum. Las insignias que faltan salen en gris: al tocar una, Kiko la pide.

@@ -38,6 +38,10 @@ const pad = (a) => M.map((m, i) => a[i] || 0); // una partida de antes puede ten
 export const validBadges = (b) => b && isCount(b.times) && isCount(b.part) && M[b.now]
   ? { times: pad(b.times), part: pad(b.part), now: b.now } : { times: zeros(), part: zeros(), now: 0 }; // times: veces ganada; part: a medias; now: la que pide
 
+// Lo que suelta Kiko porque sí, sin pedir nada concreto
+const NAUGHTY = ['¡Pórtate mal!', '¡Venga, pórtate mal!', '¡Haz una trastada!', '¡Sé travieso!', '¡Lía una buena!', '¡Más trastadas, más trastadas!', '¡Ponlo todo patas arriba!', '¡Mamá no está! ¡Aprovecha!', '¡Pórtate muy, muy mal!', '¡Qué aburrido! ¡Rompe algo!'];
+const pause = () => 16 + Math.random() * 12;
+
 export function createBadges({ state, save, things, restore, showRoom, getRoom, getMode, openTab, garden, toys, spot, floorAhead, pointAt, focus, mischief, care, parrot, celebrate }) {
   const S = state.badges;
   const $ = (s) => document.querySelector(s);
@@ -52,8 +56,10 @@ export function createBadges({ state, save, things, restore, showRoom, getRoom, 
   const won = [];         // recién ganadas, a la espera de enseñarlas
   let seen = total();     // las que ya se han enseñado
   let cardT = 0, askT = 0, pointT = 0, party = false, started = false, greeted = false;
+  let chatT = pause(), naughty = null, naughtyT = 0; // cuánto falta para soltar otra, y la que está diciendo
 
   function talk(text) {
+    chatT = pause();
     say(text, { pitch: 1.9, rate: 1.12 });
     const sec = .6 + text.length * .07;
     parrot.talk(sec);
@@ -68,9 +74,9 @@ export function createBadges({ state, save, things, restore, showRoom, getRoom, 
     toes.forEach((t, i) => t.classList.toggle('done', i < lit));
     button.querySelector('b').textContent = seen;
     banner.hidden = askT > 0 || cardT > 0 || won.length > 0;
-    drawIcon(banner.querySelector('.icon'), m);
-    banner.querySelector('.text').textContent = m.text;
-    banner.querySelector('.count').textContent = need(m) > 1 ? `${S.part[S.now]}/${need(m)}` : '';
+    drawIcon(banner.querySelector('.icon'), naughty ? { icon: '😈' } : m);
+    banner.querySelector('.text').textContent = naughty || m.text;
+    banner.querySelector('.count').textContent = !naughty && need(m) > 1 ? `${S.part[S.now]}/${need(m)}` : '';
   }
 
   // Que siempre se pueda cumplir: repara lo que ya esté roto
@@ -143,14 +149,21 @@ export function createBadges({ state, save, things, restore, showRoom, getRoom, 
   }
 
   // ---------- Kiko pide ----------
+  const other = (last) => { const l = NAUGHTY.filter(t => t !== last); return l[Math.floor(Math.random() * l.length)]; };
+  let lastSaid = null;
+  function chatter() {
+    naughty = lastSaid = other(lastSaid); naughtyT = 3.5;
+    render(); sfx.squawk(); talk(naughty);
+  }
+  function hush() { naughty = null; naughtyT = 0; }
   function ask() {
     const m = M[S.now];
-    askT = 0; party = false;
+    askT = 0; party = false; hush();
     prepare(m);
     render();
     banner.classList.remove('enter'); void banner.offsetWidth; banner.classList.add('enter');
     sfx.squawk();
-    talk(m.text);
+    talk(`${greeted ? other(null) : NAUGHTY[0]} ${m.text}`);
     if (!greeted && getMode() === 'room') focus(parrot.center(), 2.4); // la primera vez, que se vea quién habla
     greeted = true;
   }
@@ -171,6 +184,7 @@ export function createBadges({ state, save, things, restore, showRoom, getRoom, 
   // Tocar el bocadillo, al loro o una medalla que falta: lo repite y lleva hasta allí
   function guide() {
     if (banner.hidden) return;
+    hush(); render();
     const m = M[S.now];
     const locked = m.room === 'jardin' && !garden.isOpen();
     sfx.squawk(); talk(locked ? '¡Primero coge la bola y rompe la puerta de cristal!' : m.text);
@@ -221,6 +235,9 @@ export function createBadges({ state, save, things, restore, showRoom, getRoom, 
     if (won.length) { award(won.shift()); return; }
     if (pointT > 0 && (pointT -= dt) <= 0 && getMode() === 'room') { const p = target(M[S.now]); if (p) pointAt(p, 7); } // da tiempo a tocarlo
     if (askT > 0 && (askT -= dt) <= 0) ask();
+    if (naughtyT > 0 && (naughtyT -= dt) <= 0) { hush(); render(); } // vuelve a enseñar lo que pide
+    if (banner.hidden || !album.hidden || care.activity && care.activity.type === 'sleep') return; // sin despertar a Bizcocho
+    if ((chatT -= dt) <= 0) chatter();
   }
 
   // Lo que se puede tocar solo mientras Kiko lo pide
