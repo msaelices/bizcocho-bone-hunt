@@ -3,7 +3,7 @@
 // Un cochecito avanza hacia casa: cuando llega, entra mamá y reacciona al desastre.
 import * as THREE from '../vendor/three.min.js';
 import { mat, mesh, G } from './models.js';
-import { sfx } from './audio.js';
+import { sfx, say as speak } from './audio.js';
 import { DOG_SCALE } from './dog.js';
 import { createFluff } from './fluff.js';
 
@@ -64,7 +64,7 @@ function makeMom() {
 }
 
 export function createMischief(ctx) {
-  const { scene, dog, things, cxOf, walkDog, burst, hearts, camera, renderer, care, state, getMode, getCurrent, showRoom, ROOMS, tidyRoom } = ctx;
+  const { scene, dog, things, cxOf, walkDog, burst, hearts, camera, renderer, care, state, getMode, getCurrent, showRoom, ROOMS, tidyRoom, emit } = ctx;
 
   // punto relativo a Bizcocho, en las medidas de su modelo
   const dogAt = (x, y, z) => dog.root.position.clone().add(V(x, y, z).multiplyScalar(DOG_SCALE));
@@ -123,6 +123,7 @@ export function createMischief(ctx) {
   // ---------- Romper un objeto ----------
   function breakThing(t) {
     const kind = BREAK[t.def.k] || 'shatter';
+    emit('break', t.def.k);
     const center = t.g.position.clone().add(V(0, .2, 0));
     const objs = [];
     t.g.updateMatrixWorld(true);
@@ -204,8 +205,8 @@ export function createMischief(ctx) {
   }
   function stepPaper() {
     if (!paper) return;
-    const last = paper.pts[paper.pts.length - 1];
     if (!dog.path.length) { endPaper(); busyT = 0; return; } // otra cosa le ha cortado la carrera
+    const last = paper.pts[paper.pts.length - 1];
     const now = dog.mouth.getWorldPosition(V()); now.y = 0;
     if (now.distanceTo(last) > .15) {
       paper.pts.push(now);
@@ -232,8 +233,8 @@ export function createMischief(ctx) {
     busyT = 6;
     const target = V(t.g.position.x, 0, t.g.position.z + .5);
     walkDog(target, 5, () => {
-      dog.faceLock = Math.atan2(t.g.position.x - dog.root.position.x, t.g.position.z - dog.root.position.z);
       going = null;
+      dog.faceLock = Math.atan2(t.g.position.x - dog.root.position.x, t.g.position.z - dog.root.position.z);
       dog.setPose('chew', 1.1);
       sfx.growl(); setTimeout(sfx.growl, 450);
       setTimeout(() => {
@@ -244,8 +245,8 @@ export function createMischief(ctx) {
         if (!paper) { dog.happy(1); setTimeout(sfx.bark, 200); }
       }, 1050);
     });
-    return true;
     going = dog.path;
+    return true;
   }
 
   // Sofá y cama: arrancar relleno
@@ -269,6 +270,7 @@ export function createMischief(ctx) {
         scene.add(tear); objs.push(tear);
         addMess(ri, 3, objs);
         if (kind === 'sofa') sofaRips++; else bedRips++;
+        emit('rip', kind);
         dog.happy(1);
       }, 1200);
     });
@@ -334,13 +336,6 @@ export function createMischief(ctx) {
   document.body.appendChild(card);
   card.querySelector('button').addEventListener('click', () => { card.hidden = true; magicTidy(); });
 
-  function speak(text) {
-    try {
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'es-ES'; u.pitch = 1.3; u.rate = .95;
-      speechSynthesis.cancel(); speechSynthesis.speak(u);
-    } catch (e) {}
-  }
   let sayT = 0;
   function bubble(emoji, text, sec = 2.4) { say.textContent = emoji; say.hidden = false; sayT = sec; if (text) speak(text); }
 
@@ -497,12 +492,12 @@ export function createMischief(ctx) {
     const salon = ROOMS.findIndex(r => r.id === 'salon'), cuarto = ROOMS.findIndex(r => r.id === 'cuarto');
     if (ri === salon && sofaRips < 4) list.push({ c: V(cxOf(ri) + 2.3, .7, -2.9), r: 1.3, bias: -1.5, tap: () => ripFurniture('sofa') });
     if (ri === cuarto && bedRips < 4) list.push({ c: V(cxOf(ri) + 2.3, .7, -2.85), r: 1.3, bias: -1.5, tap: () => ripFurniture('bed') });
-    if (going && dog.path !== going) { going = null; if (!paper) busyT = 0; } // le han mandado a otro sitio
     return list;
   }
 
   function update(dt) {
     if (busyT > 0 && !paper) busyT -= dt;
+    if (going && dog.path !== going) { going = null; if (!paper) busyT = 0; } // le han mandado a otro sitio
     stepPieces(dt);
     fluff.update(dt);
     stepPaper();
@@ -514,6 +509,7 @@ export function createMischief(ctx) {
 
   return {
     update, chew, pickables, tidy, reset, messScore,
+    mend: () => { if (sofaRips >= 4) sofaRips = 0; if (bedRips >= 4) bedRips = 0; },
     busy: () => busyT > 0 || !!paper,
     stop: () => { if (paper) endPaper(); busyT = 0; dog.faceLock = null; },
     momHere: () => mom.state !== 'away',

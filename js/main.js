@@ -8,6 +8,7 @@ import { createNav } from './nav.js';
 import { sfx, audio, setMuted } from './audio.js';
 import { createCare, DEFAULT_NEEDS } from './care.js';
 import { createMischief } from './mischief.js';
+import { createMissions, DEFAULT_MISSIONS } from './missions.js';
 
 const TOTAL_BONES = 10;
 const SAVE_KEY = 'bizcocho3d-v1';
@@ -20,10 +21,11 @@ const DEFAULT_OUTFIT = { hat: 'none', glasses: 'none', neck: 'collar', body: 'no
 const state = (() => {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (s && Array.isArray(s.found)) return { found: s.found, outfit: { ...DEFAULT_OUTFIT, ...s.outfit }, muted: !!s.muted, needs: { ...DEFAULT_NEEDS, ...s.needs } };
+    if (s && Array.isArray(s.found)) return { found: s.found, outfit: { ...DEFAULT_OUTFIT, ...s.outfit }, muted: !!s.muted, needs: { ...DEFAULT_NEEDS, ...s.needs }, missions: validMissions(s.missions) };
   } catch (e) {}
-  return { found: [], outfit: { ...DEFAULT_OUTFIT }, muted: false, needs: { ...DEFAULT_NEEDS } };
+  return { found: [], outfit: { ...DEFAULT_OUTFIT }, muted: false, needs: { ...DEFAULT_NEEDS }, missions: validMissions() };
 })();
+function validMissions(m) { return m && Number.isInteger(m.set) && Array.isArray(m.got) && m.got.length === 4 ? m : structuredClone(DEFAULT_MISSIONS); }
 const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {} };
 setMuted(state.muted);
 
@@ -247,6 +249,7 @@ function knock(t) {
   }
   t.ang.set(rand(-7, 7), rand(-5, 5), rand(-7, 7));
   t.impacts = 0;
+  if (first) emit('knock', t.def.k);
   if (first && t.def.bone && !state.found.includes(t.def.bone)) revealBone(t);
 }
 
@@ -305,14 +308,13 @@ function stepThing(t, dt) {
 }
 
 function tidy(ri) {
-  things.filter(t => t.room === ri).forEach(t => {
-    if (t.state !== 'rest' || !t.g.visible) {
-      thingCenter(t, v3); if (t.g.visible) burst(v3, 6, ['#ffffff']);
-      t.g.position.copy(t.home.pos); t.g.quaternion.copy(t.home.quat); t.g.visible = true;
-      t.state = 'rest'; t.vel.set(0, 0, 0); t.ang.set(0, 0, 0);
-      thingCenter(t, v3); burst(v3, 8, ['#ffffff', '#fff59d']);
-    }
-  });
+  things.filter(t => t.room === ri && (t.state !== 'rest' || !t.g.visible)).forEach(restore);
+}
+function restore(t) {
+  thingCenter(t, v3); if (t.g.visible) burst(v3, 6, ['#ffffff']);
+  t.g.position.copy(t.home.pos); t.g.quaternion.copy(t.home.quat); t.g.visible = true;
+  t.state = 'rest'; t.vel.set(0, 0, 0); t.ang.set(0, 0, 0);
+  thingCenter(t, v3); burst(v3, 8, ['#ffffff', '#fff59d']);
 }
 
 // ---------- Huesos ----------
@@ -365,8 +367,7 @@ function collectBone(b) {
   const rect = renderer.domElement.getBoundingClientRect();
   const sx = rect.left + (p.x + 1) / 2 * rect.width, sy = rect.top + (1 - p.y) / 2 * rect.height;
   scene.remove(b.holder);
-  const idx = state.found.length - 1;
-  const slot = document.querySelectorAll('#bones .slot')[idx];
+  const slot = document.querySelector('#paw .bones');
   const fly = document.createElement('div');
   fly.className = 'flybone'; fly.innerHTML = BONE_SVG;
   const w = 90;
@@ -491,8 +492,8 @@ function walkDogNear(p, off = .5, speed = 4.2) {
 // ---------- Encargos: Bizcocho va hasta cada cosa tocada y la tira al llegar ----------
 const PAUSE = .16;    // se gira hacia la cosa antes de saltar
 const errands = [];   // cosas tocadas que esperan su turno
-let errand = null;    // { t, path, hitT }: a por la que va ahora (hitT: ya ha llegado y está saltando)
 let sniff = null;     // lo último que ha tirado: se acerca a olerlo
+let errand = null;    // { t, path, hitT }: a por la que va ahora (hitT: ya ha llegado y está saltando)
 function askKnock(t) {
   if (t.state !== 'rest' && t.state !== 'down') return;
   if (t.state === 'rest') t.wiggle = .5; // se nota el toque aunque el perrito aún no haya llegado
@@ -544,7 +545,6 @@ function stepErrands(dt) {
   });
   errand = { t, path: dog.path, hitT: null };
 }
-function petDog() {
 // Si Bizcocho está quieto delante de algo que se puede tocar, se aparta para que se vea
 let asideT = 0;
 const ASIDE = [0, .8, 1.6].flatMap(z => [0, .9, -.9, 1.5, -1.5, 2.2, -2.2].map(x => [x, z])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
@@ -575,12 +575,14 @@ function stepAside(dt) {
   }
   if (best) walkDog(best, 2.6);
 }
-  sfx.bark(); dog.happy(1.6);
+function petDog() {
+  sfx.bark(); dog.happy(1.6); emit('pet');
   hearts(v3.copy(dog.root.position).add(new THREE.Vector3(0, 2 * DOG_SCALE, 0)));
 }
 
 // ---------- Cámara ----------
-let care = null, mischief = null;
+let care = null, mischief = null, missions = null;
+function emit(on, arg) { if (missions) missions.emit(on, arg); }
 let current = 0;
 let mode = 'intro'; // intro | room | wardrobe | win
 const camPos = new THREE.Vector3(), camTarget = new THREE.Vector3();
@@ -628,11 +630,10 @@ const BONE_SVG = `<svg viewBox="0 0 100 50" xmlns="http://www.w3.org/2000/svg">
   <path d="M22 14 C14 0 -4 6 4 20 C-4 32 12 44 22 34 L78 34 C88 44 104 32 96 20 C104 6 86 0 78 14 Z"
     fill="#fffaf0" stroke="#d9c7a3" stroke-width="4" stroke-linejoin="round"/></svg>`;
 function renderBones() {
-  const box = $('#bones');
-  if (!box.children.length) for (let i = 0; i < TOTAL_BONES; i++) {
-    const s = document.createElement('div'); s.className = 'slot'; s.innerHTML = BONE_SVG; box.appendChild(s);
-  }
-  [...box.children].forEach((s, i) => s.classList.toggle('got', i < state.found.length));
+  const n = Math.min(state.found.length, TOTAL_BONES), el = $('#paw');
+  $('#paw .num').textContent = `${n}/${TOTAL_BONES}`;
+  el.setAttribute('aria-label', `${n} de ${TOTAL_BONES} huesos`);
+  el.classList.remove('bump'); void el.getBoundingClientRect(); if (n) el.classList.add('bump');
 }
 
 function showRoom(id) {
@@ -673,6 +674,7 @@ function renderWardrobe() {
   dice.addEventListener('pointerdown', () => {
     SLOTS.forEach(slot => { const it = WARDROBE[slot].items; state.outfit[slot] = it[Math.floor(Math.random() * it.length)].id; });
     dressed();
+    SLOTS.forEach(slot => { if (state.outfit[slot] !== 'none') emit('wear', slot); });
   });
   tabs.appendChild(dice);
   const items = $('#items');
@@ -681,7 +683,7 @@ function renderWardrobe() {
     const b = document.createElement('button');
     b.textContent = it.icon;
     b.classList.toggle('on', state.outfit[wardrobeTab] === it.id);
-    b.addEventListener('pointerdown', () => { state.outfit[wardrobeTab] = it.id; dressed(it.id !== 'none'); });
+    b.addEventListener('pointerdown', () => { state.outfit[wardrobeTab] = it.id; dressed(it.id !== 'none'); if (it.id !== 'none') emit('wear', wardrobeTab); });
     items.appendChild(b);
   });
 }
@@ -717,14 +719,24 @@ function hint() {
 
 // ---------- Cuidados ----------
 care = createCare({
-  scene, dog, state, save, burst, hearts, walkDog, cxOf, roomIndex, hemi, sun, camera, renderer, heartTex, nav, focus,
+  scene, dog, state, save, burst, hearts, walkDog, cxOf, roomIndex, hemi, sun, camera, renderer, heartTex, nav, focus, emit,
   goRoom: (id) => { if (ROOMS[current].id !== id || mode !== 'room') showRoom(id); },
   getMode: () => mode, getCurrent: () => current,
 });
 
 mischief = createMischief({
   scene, dog, things, cxOf, walkDog, burst, hearts, camera, renderer, care, state, ROOMS,
-  getMode: () => mode, getCurrent: () => current, showRoom, tidyRoom: (i) => tidy(i),
+  getMode: () => mode, getCurrent: () => current, showRoom, tidyRoom: (i) => tidy(i), emit,
+});
+
+missions = createMissions({
+  state, save, things, restore, showRoom, mischief, care, pointAt: care.pointAt,
+  getRoom: () => ROOMS[current] && ROOMS[current].id, getMode: () => mode,
+  openTab: (slot) => { wardrobeTab = slot; showRoom('armario'); },
+  spot: (k) => k === 'dog' ? dog.root.position.clone().add(new THREE.Vector3(0, 1.2, 0))
+    : k === 'sofa' ? new THREE.Vector3(dog.root.position.x > 2.3 ? 1.5 : 3.1, 1.2, -2.6) // el lado que no tapa Bizcocho
+      : care.spot(k),
+  celebrate: () => { sfx.fanfare(); startConfetti(); dog.happy(3); },
 });
 
 // ---------- Toques ----------
@@ -869,7 +881,9 @@ function loop() {
   stepConfetti(dt);
   care.update(dt);
   mischief.update(dt);
+  missions.update(dt);
   stepErrands(dt);
+  stepAside(dt);
 
   if (mode === 'room') {
     idleT += dt; wanderT += dt;
@@ -883,7 +897,6 @@ function loop() {
 
   renderer.render(scene, camera);
 
-  stepAside(dt);
   // calidad adaptable: si va lento, baja la resolución
   frameAcc += dt; frames++;
   if (frameAcc > 2) {
@@ -905,6 +918,7 @@ function start() {
   renderBones();
   current = -1;
   showRoom('salon');
+  missions.start();
 }
 $('#play').disabled = false;
 $('#play').classList.add('ready');

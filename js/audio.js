@@ -1,7 +1,16 @@
 // Sonidos sintetizados con Web Audio: no hay archivos de audio.
 let ac = null;
 let muted = false;
-export function setMuted(m) { muted = m; }
+export function setMuted(m) { muted = m; if (m) try { speechSynthesis.cancel(); } catch (e) {} }
+// Voz del navegador, en español
+export function say(text) {
+  if (muted) return;
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'es-ES'; u.pitch = 1.3; u.rate = .95;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  } catch (e) {}
+}
 export function audio() {
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
   if (ac && ac.state === 'suspended') ac.resume();

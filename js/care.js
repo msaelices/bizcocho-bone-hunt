@@ -20,7 +20,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const DAY_BG = new THREE.Color('#ffe3ee'), NIGHT_BG = new THREE.Color('#3d3566');
 
 export function createCare(ctx) {
-  const { scene, dog, state, save, burst, hearts, walkDog, cxOf, roomIndex, goRoom, getMode, getCurrent, hemi, sun, camera, renderer, nav, focus } = ctx;
+  const { scene, dog, state, save, burst, hearts, walkDog, cxOf, roomIndex, goRoom, getMode, getCurrent, hemi, sun, camera, renderer, nav, focus, emit } = ctx;
   const n = state.needs;
   const RK = roomIndex.cocina, RB = roomIndex.cuarto, RW = roomIndex.bano;
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -162,7 +162,7 @@ export function createCare(ctx) {
     if (act.t > 2.6) {
       n.pee = 0;
       if (act.onPad) {
-        sfx.praise(); dog.happy(1.5);
+        sfx.praise(); dog.happy(1.5); emit('pee');
         burst(dogAt(0, 1.5, 0), 24, ['#ffd23f', '#ffffff', '#66d17a']);
         hearts(dogAt(0, 2, 0));
       } else {
@@ -191,6 +191,7 @@ export function createCare(ctx) {
       dog.faceLock = .6;
       setTimeout(() => { if (act && act.type === 'sleep') dog.setPose('sleep'); }, 450);
       act = { type: 'sleep', t: 0, z: 0, snore: 1.5 };
+      emit('sleep');
     });
   }
   function wake() {
@@ -255,7 +256,7 @@ export function createCare(ctx) {
     dog.jump(); sfx.boing();
     dog.root.position.set(tub.position.x - .5, 0, tub.position.z + 1.4);
     dog.setFoam(0);
-    if (clean) { n.dirt = 0; sfx.praise(); }
+    if (clean) { n.dirt = 0; sfx.praise(); emit('bath'); }
     finish();
     dog.setPose('shake', 1.4);
     for (let i = 0; i < 40; i++) drop(dogAt(0, 1, 0), V(rand(-3, 3), rand(.5, 2.5), rand(-3, 3)), '#7cc8ff', .1, 1, 9);
@@ -349,7 +350,7 @@ export function createCare(ctx) {
           setTimeout(() => {
             dropBall();
             dog.happy(1.3); sfx.bark();
-            n.fun = Math.max(0, n.fun - .4);
+            n.fun = Math.max(0, n.fun - .4); emit('ball');
             n.dirt = Math.min(1, n.dirt + .05);
             burst(dogAt(0, 1.6, 0), 12);
             finish();
@@ -454,7 +455,7 @@ export function createCare(ctx) {
         part.scale.set(left < .05 ? .001 : 1, Math.max(.001, left), left < .05 ? .001 : 1);
         if (act.t > 3.3) {
           part.visible = false;
-          n[act.kind] = 0;
+          n[act.kind] = 0; emit('eat', act.kind);
           n.pee = Math.min(1, n.pee + (act.kind === 'water' ? .35 : .15));
           dog.happy(1.2); sfx.bark();
           hearts(dogAt(0, 1.8, 0));
@@ -528,5 +529,9 @@ export function createCare(ctx) {
     for (let i = puddles.length - 1; i >= 0; i--) if (ri == null || puddles[i].room === ri) { scene.remove(puddles[i].g); puddles.splice(i, 1); }
   }
 
-  return { puddleCount, clearPuddles, update, pickables, interrupt, busy, rub, rubEnd, throwBall, wake, scrub, onRoomChange, reset, get activity() { return act; } };
+  // sitios que pueden señalar las misiones
+  const spots = { food, water, bed, tub, pad };
+  const spot = (k) => spots[k].position.clone().add(V(0, k === 'tub' ? 1.5 : .8, 0));
+
+  return { spot, pointAt, puddleCount, clearPuddles, update, pickables, interrupt, busy, rub, rubEnd, throwBall, wake, scrub, onRoomChange, reset, get activity() { return act; } };
 }

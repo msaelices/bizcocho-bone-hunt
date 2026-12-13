@@ -17,7 +17,16 @@
 <body>
   <div id="app">
     <header id="bar" hidden>
-      <div id="bones" aria-label="Huesos encontrados"></div>
+      <svg id="paw" viewBox="0 0 200 200" role="img" aria-label="Huesos encontrados">
+        <g class="toe"><ellipse cx="34" cy="78" rx="24" ry="28" transform="rotate(-24 34 78)"/><path d="M23 79l8 9 15-18"/></g>
+        <g class="toe"><ellipse cx="76" cy="38" rx="25" ry="30" transform="rotate(-8 76 38)"/><path d="M65 39l8 9 15-18"/></g>
+        <g class="toe"><ellipse cx="128" cy="38" rx="25" ry="30" transform="rotate(8 128 38)"/><path d="M117 39l8 9 15-18"/></g>
+        <g class="toe"><ellipse cx="169" cy="78" rx="24" ry="28" transform="rotate(24 169 78)"/><path d="M158 79l8 9 15-18"/></g>
+        <path class="pad" d="M101 78c34 0 60 34 60 66 0 28-20 44-38 44-9 0-14-4-22-4s-13 4-22 4c-18 0-38-16-38-44 0-32 26-66 60-66z"/>
+        <path class="bones" d="M74 105c-5-8-15-3-11 5-4 8 6 13 11 6h54c5 7 15 2 11-6 4-8-6-13-11-5z"/>
+        <text class="num" x="101" y="163">0/10</text>
+      </svg>
+      <button id="mission" hidden><span class="icon"></span><span class="text"></span><span class="count"></span></button>
       <nav id="rooms">
         <button class="room-btn" data-room="salon" style="--c:#ff8fb1" aria-label="Salón">🛋️</button>
         <button class="room-btn" data-room="cocina" style="--c:#ffd84a" aria-label="Cocina">🍳</button>
