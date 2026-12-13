@@ -291,7 +291,7 @@ export function createToys(ctx) {
     if (ri === J) {
       [-.45, 0, .45].forEach(x => add(at(J, .3 + x, .3, 1), .42, bounce)); // baja, para poder tocar lo que hay detrás
       add(nozzle.position.clone().add(V(0, .2, 0)), .42, tapSprinkler, .3);
-      [.45, 1.1].forEach(y => add(at(J, 3.6, y, -2.6), .8, tapHouse, -.3));
+      add(at(J, 3.6, .45, -2.4), .62, tapHouse); // por encima está el tejado, que se sube
       if (!away) add(flock().add(V(0, .2, 0)), .55, () => go(flock(), () => { dog.happy(.8); }), .4);
     }
     return list;

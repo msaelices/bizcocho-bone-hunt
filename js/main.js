@@ -11,6 +11,7 @@ import { createMischief } from './mischief.js';
 import { createParrot } from './parrot.js';
 import { createTasks } from './tasks.js';
 import { createGarden } from './garden.js';
+import { createClimb } from './climb.js';
 import { createToys } from './toys.js';
 import { createBadges, validBadges } from './badges.js';
 
@@ -499,21 +500,22 @@ function legs(from, a, b, target) {
   return [...pts, entry, ...nav.route(b, entry, target)];
 }
 function walkDog(target, speed = 3.2, onArrive = null) {
-  const ri = current, here = dogRoom(), from = dog.root.position;
+  const ri = current, here = dogRoom(), at = dog.root.position;
+  const down = climb.wayDown(), from = down || at, first = down ? [down] : []; // si está subido a algo, antes baja
   nav.clamp(target, ri);
   const fast = (to) => Math.max(speed, Math.abs(to.x - from.x) / 1.6);
   if ((here === GARDEN) !== (ri === GARDEN)) {
     // por la puerta de cristal
     const inside = here === GARDEN ? GARDEN : SALON, door = garden.doorSpot(inside);
-    dog.goTo(legs(from, here, inside, door), Math.max(4.5, fast(door)), () => {
-      from.copy(garden.doorSpot(inside === GARDEN ? SALON : GARDEN));
+    dog.goTo([...first, ...legs(from, here, inside, door)], Math.max(4.5, fast(door)), () => {
+      at.copy(garden.doorSpot(inside === GARDEN ? SALON : GARDEN));
       lookYaw = 0; snapCamera();
       const f = $('#flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
       walkDog(target, speed, onArrive);
     });
     return;
   }
-  dog.goTo(legs(from, here, ri, target), here === ri ? speed : fast(target), onArrive);
+  dog.goTo([...first, ...legs(from, here, ri, target)], here === ri ? speed : fast(target), onArrive);
 }
 function walkDogNear(p, off = .5, speed = 4.2) {
   const t = new THREE.Vector3(p.x, 0, p.z + off);
@@ -554,12 +556,12 @@ function stepErrands(dt) {
     if (!errand.leapt) {
       const p = thingCenter(t, v3);
       errand.leapt = true;
-      errand.hitT = dog.leap(p.y - .5, Math.hypot(p.x - dog.root.position.x, p.z - dog.root.position.z) - .4);
+      errand.hitT = dog.leap(p.y - dog.root.position.y - .5, Math.hypot(p.x - dog.root.position.x, p.z - dog.root.position.z) - .4);
       return;
     }
     errand = null;
     if (!care.busy()) dog.faceLock = null;
-    if (t.state === 'rest') { knock(t); sniff = t; setTimeout(sfx.bark, 150); }
+    if (t.state === 'rest') { knock(t); sniff = climb.on ? null : t; setTimeout(sfx.bark, 150); }
     return;
   }
   // otra cosa le ha cambiado el camino (un hueso, la comida...): lo retoma después
@@ -577,11 +579,15 @@ function stepErrands(dt) {
   const t = errands.shift();
   if (t.state === 'down') { mischief.chew(t); return; }
   if (t.state !== 'rest') return;
-  walkDog(nav.standBefore(t.room, thingCenter(t, new THREE.Vector3())), 5, () => {
+  const arrived = () => {
     if (!errand || errand.t !== t) return;
+    if (t.state !== 'rest') { errand = null; return; } // se la ha llevado por delante
     dog.faceLock = Math.atan2(t.g.position.x - dog.root.position.x, t.g.position.z - dog.root.position.z);
     errand.hitT = PAUSE;
-  });
+  };
+  const beside = climb.beside(t);
+  if (beside) dog.goTo([beside], 4, arrived);
+  else walkDog(nav.standBefore(t.room, thingCenter(t, new THREE.Vector3())), 5, arrived);
   errand = { t, path: dog.path, hitT: null };
 }
 // Si Bizcocho está quieto delante de algo que se puede tocar, se aparta para que se vea
@@ -589,7 +595,7 @@ let asideT = 0;
 const ASIDE = [0, .8, 1.6].flatMap(z => [0, .9, -.9, 1.5, -1.5, 2.2, -2.2].map(x => [x, z])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
 function stepAside(dt) {
   if (mode !== 'room' || errand || errands.length || dog.path.length || rubbing || drag || dog.jumpT > 0 || dog.pose !== 'stand'
-    || care.busy() || mischief.busy() || busyHere() || mischief.momHere()) { asideT = 0; return; }
+    || care.busy() || mischief.busy() || busyHere() || mischief.momHere() || climb.on) { asideT = 0; return; }
   if ((asideT += dt) < .6) return;
   asideT = -1.5;
   const spots = [...bones.filter(b => b.room === current).map(b => b.holder.position),
@@ -620,8 +626,8 @@ function petDog() {
 }
 
 // ---------- Cámara ----------
-let care = null, mischief = null, badges = null, garden = null, tasks = null, toys = null;
-const busyHere = () => tasks.busy() || garden.busy();
+let care = null, mischief = null, badges = null, garden = null, tasks = null, toys = null, climb = null;
+const busyHere = () => tasks.busy() || garden.busy() || climb.busy();
 function emit(on, arg) { if (badges) badges.emit(on, arg); }
 let current = 0;
 let mode = 'intro'; // intro | room | wardrobe | win
@@ -687,7 +693,7 @@ function setRoom(ri, m) {
   document.querySelectorAll('.room-btn').forEach(b => b.classList.toggle('active', b.dataset.room === ROOMS[ri].id));
   $('#wpanel').hidden = mode !== 'wardrobe';
   $('#tidy').hidden = mode === 'wardrobe';
-  $('#ball').hidden = mode === 'wardrobe';
+  $('#ball').hidden = $('#jump').hidden = mode === 'wardrobe';
 }
 // Pasar a otra habitación a pie: Bizcocho sigue su camino y la cámara va con él
 function enterRoom(ri) {
@@ -787,7 +793,7 @@ care = createCare({
 
 mischief = createMischief({
   scene, dog, things, cxOf, walkDog, roomAt, burst, hearts, camera, renderer, care, state, ROOMS,
-  getMode: () => mode, getCurrent: () => current, showRoom, tidyRoom: (i) => { tidy(i); garden.tidy(i); toys.tidy(i); }, emit,
+  getMode: () => mode, getCurrent: () => current, showRoom, tidyRoom: (i) => { tidy(i); garden.tidy(i); toys.tidy(i); }, emit, climb: () => climb,
 });
 
 tasks = createTasks({ dog, walkDog, care, mischief });
@@ -800,6 +806,13 @@ toys = createToys({
   scene, dog, nav, cxOf, roomIndex, fixtures, tasks, burst, emojis, hearts, emit, state, mischief, things, knock, dogRoom,
 });
 
+climb = createClimb({
+  dog, nav, cxOf, roomIndex, dogRoom, things, knock, tasks, care, burst, clearErrands,
+  onTop: (s) => { if (s.rip && badges.wants('rip', s.rip)) care.pointAt(furnitureSpot(), 7); },
+});
+// Punto del sofá o de la cama que no tapa Bizcocho
+const furnitureSpot = () => new THREE.Vector3(cxOf(current) + (dog.root.position.x - cxOf(current) > 2.3 ? 1.5 : 3.1), 1.2, -2.6);
+
 const parrot = createParrot({ scene, nav, cxOf, rooms: ROOMS, dog });
 badges = createBadges({
   state, save, things, restore, showRoom, mischief, care, garden, toys, parrot, focus, pointAt: care.pointAt,
@@ -807,7 +820,7 @@ badges = createBadges({
   openTab: (slot) => { wardrobeTab = slot; showRoom('armario'); },
   spot: (k) => k === 'rug' ? new THREE.Vector3(-1.3, 0, .8) : k === 'glass' ? garden.hintSpot() : k === 'dig' ? garden.digSpot()
     : ['piano', 'fridge', 'washer', 'birds'].includes(k) ? toys.spot(k)
-    : new THREE.Vector3(cxOf(current) + (dog.root.position.x - cxOf(current) > 2.3 ? 1.5 : 3.1), 1.2, -2.6), // sofá o cama: el lado que no tapa Bizcocho
+    : furnitureSpot(),
   floorAhead: () => { const cx = cxOf(current); return new THREE.Vector3(cx + (dog.root.position.x > cx ? -2.5 : 2.5), .3, 1.5); },
   celebrate: () => { sfx.fanfare(); startConfetti(); dog.happy(3); },
 });
@@ -878,13 +891,19 @@ renderer.domElement.addEventListener('pointerdown', (ev) => {
       if (!ROOMS[ri] || (ri === GARDEN) !== (here === GARDEN)) continue;
       const see = (p) => ri === here || !behindWall(p, ri);
       const add = (c, bias = 0) => see(c.c) && consider(c.c, c.r, 'care', { tap: () => { enterRoom(ri); c.tap(); } }, c.bias ?? bias);
-      mischief.pickables(ri).forEach(c => add(c));
       garden.pickables(ri).forEach(c => add(c));
       toys.pickables(ri).forEach(c => add(c));
       bones.filter(b => b.room === ri && see(b.holder.position)).forEach(b => consider(b.holder.position, .6, 'bone', b, 1.5));
       things.filter(t => t.room === ri && t.g.visible && t.state !== 'gone').forEach(t => { const c = thingCenter(t, new THREE.Vector3()); if (see(c)) consider(c, t.radius, 'thing', t, .9); }); // por delante de la bañera y los muebles grandes
       care.pickables(ri).forEach(c => add(c, .2));
       badges.pickables(ROOMS[ri].id).forEach(c => add(c));
+      const top = climb.pick(ray.ray, ri);
+      // el primer toque lo sube; ya arriba, al sofá y a la cama les da un mordisco
+      if (top && top.d < bestD && see(top.at)) {
+        const { s } = top;
+        bestD = top.d;
+        best = { kind: 'care', ref: { tap: () => { enterRoom(ri); if (climb.on === s && s.rip && mischief.canRip(s.rip)) { clearErrands(); mischief.rip(s.rip); } else top.tap(); } } };
+      }
       if (ROOMS[ri].id === 'armario') add({ c: new THREE.Vector3(cxOf(ri), 1.3, -2.9), r: 1.3, bias: -1, tap: () => showRoom('armario') });
     }
   }
@@ -998,6 +1017,7 @@ function loop() {
   garden.update(dt);
   tasks.update(dt);
   toys.update(dt);
+  climb.update(dt);
   parrot.goTo(Math.max(0, current)); parrot.update(dt);
   badges.update(dt);
   stepRun(dt);
@@ -1010,7 +1030,8 @@ function loop() {
     if (care.busy() || mischief.busy() || busyHere() || mischief.momHere() || errand || errands.length) wanderT = 0;
     if (wanderT > 7 && !dog.path.length) {
       wanderT = 0;
-      if (Math.random() < .6) walkDog(dog.root.position.clone().add(new THREE.Vector3(rand(-1.6, 1.6), 0, rand(-1.2, 1.2))), 1.6);
+      if (climb.on) dog.setPose('sit', 4); // arriba se queda sentado
+      else if (Math.random() < .6) walkDog(dog.root.position.clone().add(new THREE.Vector3(rand(-1.6, 1.6), 0, rand(-1.2, 1.2))), 1.6);
     }
   }
 
@@ -1050,6 +1071,19 @@ document.querySelectorAll('.room-btn').forEach(b => b.addEventListener('pointerd
   if (roomIndex[b.dataset.room] !== current || mode !== (b.dataset.room === 'armario' ? 'wardrobe' : 'room')) showRoom(b.dataset.room);
 }));
 $('#tidy').addEventListener('pointerdown', () => { audio(); sfx.boing(); clearErrands(); tidy(current); garden.tidy(current); toys.tidy(current); mischief.tidy(current); care.clearPuddles(current); });
+// Salto: corriendo, hacia delante; otra vez en el aire, doble; junto a un mueble, se sube
+$('#jump').addEventListener('pointerdown', () => {
+  audio(); resetIdle();
+  if (mode !== 'room' || mischief.momHere()) return;
+  const act = care.activity;
+  if (act && act.type === 'sleep') { care.wake(); return; }
+  if (act && ['pee', 'bath', 'eat'].includes(act.type) || climb.busy()) return;
+  const s = !act && !errand && !busyHere() && !mischief.busy() && dog.jumpT <= 0 && climb.near();
+  if (s) { dog.stop(); if (drag) drag.floor = false; climb.jumpOn(s); return; }
+  const n = dog.bounce();
+  if (n) sfx.boing();
+  if (n === 2) { sfx.whoosh(); emojis(v3.copy(dog.root.position).setY(dog.root.position.y + 1), '⭐', 2); }
+});
 $('#ball').addEventListener('pointerdown', () => { audio(); care.throwBall(); });
 const muteBtn = $('#mute');
 muteBtn.textContent = state.muted ? '🔇' : '🔊';

@@ -64,7 +64,7 @@ function makeMom() {
 }
 
 export function createMischief(ctx) {
-  const { scene, dog, things, cxOf, walkDog, roomAt, burst, hearts, camera, renderer, care, state, getMode, getCurrent, showRoom, ROOMS, tidyRoom, emit } = ctx;
+  const { scene, dog, things, cxOf, walkDog, roomAt, burst, hearts, camera, renderer, care, state, getMode, getCurrent, showRoom, ROOMS, tidyRoom, emit, climb } = ctx;
 
   // punto relativo a Bizcocho, en las medidas de su modelo
   const dogAt = (x, y, z) => dog.root.position.clone().add(V(x, y, z).multiplyScalar(DOG_SCALE));
@@ -267,15 +267,16 @@ export function createMischief(ctx) {
     return true;
   }
 
-  // Sofá y cama: arrancar relleno
+  // Sofá y cama: arrancar relleno, desde delante o subido encima
   function ripFurniture(kind) {
     if (busyT > 0 || mom.state !== 'away' || care.busy()) return;
     const ri = kind === 'sofa' ? ROOMS.findIndex(r => r.id === 'salon') : ROOMS.findIndex(r => r.id === 'cuarto');
     const cx = cxOf(ri);
     const spot = kind === 'sofa' ? V(cx + rand(1.2, 3.4), .8, -2.65) : V(cx + rand(1.6, 3.2), .95, -2.0);
     busyT = 5; going = null;
-    walkDog(V(spot.x, 0, spot.z + .6), 5, () => {
-      dog.faceLock = Math.PI;
+    const top = climb().on;
+    const bite = () => {
+      dog.faceLock = top ? 0 : Math.PI;
       dog.setPose('chew', 1.2);
       sfx.growl();
       setTimeout(() => {
@@ -291,7 +292,9 @@ export function createMischief(ctx) {
         emit('rip', kind);
         dog.happy(1);
       }, 1200);
-    });
+    };
+    if (top) dog.goTo([climb().within(V(spot.x, 0, spot.z - .45))], 4, bite);
+    else walkDog(V(spot.x, 0, spot.z + .6), 5, bite);
   }
 
   // ---------- Huellas de barro ----------
@@ -505,16 +508,6 @@ export function createMischief(ctx) {
     mom.eyes.forEach(e => e.scale.y = 1.2 * blink);
   }
 
-  // ---------- Qué se puede tocar ----------
-  function pickables(ri) {
-    const list = [];
-    if (mom.state !== 'away') return list;
-    const salon = ROOMS.findIndex(r => r.id === 'salon'), cuarto = ROOMS.findIndex(r => r.id === 'cuarto');
-    if (ri === salon && sofaRips < 4) list.push({ c: V(cxOf(ri) + 2.3, .7, -2.9), r: 1.3, bias: -1.5, tap: () => ripFurniture('sofa') });
-    if (ri === cuarto && bedRips < 4) list.push({ c: V(cxOf(ri) + 2.3, .7, -2.85), r: 1.3, bias: -1.5, tap: () => ripFurniture('bed') });
-    return list;
-  }
-
   function update(dt) {
     if (busyT > 0 && !paper) busyT -= dt;
     if (going && dog.path !== going) { going = null; if (!paper) busyT = 0; } // le han mandado a otro sitio
@@ -528,9 +521,10 @@ export function createMischief(ctx) {
   function reset() { tidy(null); sofaRips = bedRips = 0; mom.timeLeft = MOM_TIME; }
 
   return {
-    update, chew, shards, toss, mess: addMess, smash, pickables, tidy, reset, messScore,
+    update, chew, shards, toss, mess: addMess, smash, tidy, reset, messScore,
     mend: () => { if (sofaRips >= 4) sofaRips = 0; if (bedRips >= 4) bedRips = 0; },
     busy: () => busyT > 0 || !!paper,
+    rip: ripFurniture, canRip: (kind) => (kind === 'sofa' ? sofaRips : bedRips) < 4,
     stop: () => { if (paper) endPaper(); busyT = 0; dog.faceLock = null; },
     momHere: () => mom.state !== 'away',
     callMom: () => { if (mom.state === 'away') mom.timeLeft = Math.min(mom.timeLeft, .1); },

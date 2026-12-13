@@ -475,7 +475,7 @@ export function createCare(ctx) {
     if (!act || act.type !== 'sleep') dog.root.position.y = act && act.type === 'bath' ? dog.root.position.y : Math.max(0, dog.root.position.y - dt * 2);
 
     // pipí a destiempo si nadie le ayuda
-    if (mode === 'room' && n.pee >= 1 && !act && !dog.moving) startPee(false);
+    if (mode === 'room' && n.pee >= 1 && !act && !dog.moving && dog.root.position.y < .05) startPee(false);
 
     // limpiar charcos
     for (let i = puddles.length - 1; i >= 0; i--) {

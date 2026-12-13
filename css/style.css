@@ -95,6 +95,13 @@ button { font: inherit; border: 0; cursor: pointer; padding: 0; background: none
   box-shadow: 0 .8vmin 0 rgba(0, 0, 0, .18); transition: transform .15s;
 }
 .tool { background: #f3f3f3; border-radius: 50%; width: max(44px, 8vmin); height: max(44px, 8vmin); font-size: max(22px, 4.4vmin); }
+#jump {
+  --s: max(72px, 17vmin); position: absolute; right: var(--r); bottom: calc(var(--b) + max(44px, 8vmin) + 2.5vmin);
+  width: var(--s); height: var(--s); border-radius: 50%; padding: 0; background: #66d17a; box-shadow: 0 1.1vmin 0 #3fa556; transition: transform .1s;
+}
+#jump[hidden] { display: none; }
+#jump svg { display: block; width: 66%; margin: auto; fill: #fff; stroke: #fff; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+#jump:active { transform: translateY(.9vmin); box-shadow: 0 .2vmin 0 #3fa556; }
 .room-btn.active { transform: translateY(.5vmin) scale(1.08); box-shadow: 0 0 0 .7vmin #fff, 0 0 0 1.3vmin var(--c); }
 .room-btn.locked { filter: grayscale(.8) opacity(.75); }
 .room-btn:active, .tool:active { transform: translateY(.6vmin); }
@@ -176,7 +183,8 @@ button { font: inherit; border: 0; cursor: pointer; padding: 0; background: none
 @keyframes needbob { 50% { margin-top: -1.2vmin; } }
 
 @media (max-aspect-ratio: 5/4) {
-  #tools { flex-direction: column; bottom: calc(var(--b) + max(58px, 14vmin)); }
+  #jump { bottom: calc(var(--b) + max(58px, 14vmin)); }
+  #tools { flex-direction: column; bottom: calc(var(--b) + max(58px, 14vmin) + max(72px, 17vmin) + 3vmin); }
   .room-btn { width: max(46px, 9vmin); height: max(46px, 9vmin); font-size: max(24px, 5vmin); }
   #mission { max-width: calc(100vw - max(104px, 25vmin) - 7vmin); }
 }

@@ -322,6 +322,7 @@ export class Dog {
     this.moving = false;
     this.t = 0;
     this.jumpT = 0; this.jumpD = .55; this.jumpH = .7; this.lunge = 0;
+    this.jumpFrom = 0; this.spin = false; // doble salto: desde qué altura, y con giro
     this.happyT = 0;
     this.blinkT = 2;
     this.lookAt = null;
@@ -386,11 +387,20 @@ export class Dog {
   // stand | sit | sleep | side | pee | eat | shake
   setPose(p, seconds = 0) { this.pose = p; this.poseT = seconds; }
 
-  jump() { if (this.jumpT <= 0) { this.jumpT = this.jumpD = .55; this.jumpH = .7; this.lunge = 0; } }
+  jump() { if (this.jumpT <= 0) { this.jumpT = this.jumpD = .55; this.jumpH = .7; this.lunge = this.jumpFrom = 0; this.spin = false; } }
+  // Botón de salto: en el aire, otra vez, da un segundo salto con giro. Devuelve 1, 2 o 0 si no puede.
+  bounce() {
+    if (this.jumpT > 0 && this.spin) return 0;
+    const second = this.jumpT > 0;
+    this.jumpFrom = second ? this.body.position.y : 0; this.spin = second;
+    this.jumpT = this.jumpD = second ? .75 : .6; this.jumpH = second ? 1.5 : 1.2; this.lunge = 0;
+    return second ? 2 : 1;
+  }
   // salto hasta algo: `up` y `forward` en unidades de la casa. Devuelve lo que tarda en tocarlo.
   leap(up, forward) {
     this.jumpT = this.jumpD = .5 + Math.max(0, up) * .12;
     this.jumpH = Math.max(.35, up) / DOG_SCALE; this.lunge = Math.max(0, forward) / DOG_SCALE;
+    this.jumpFrom = 0; this.spin = false;
     return this.jumpD / 2;
   }
   happy(sec = 1.5) { this.happyT = sec; this.jump(); }
@@ -464,13 +474,15 @@ export class Dog {
     }
     if (this.jumpT > 0) {
       this.jumpT -= dt;
-      const arc = Math.sin(Math.max(0, Math.min(1, 1 - this.jumpT / this.jumpD)) * Math.PI);
-      bPY += arc * this.jumpH; bPZ = arc * this.lunge;
+      const u = Math.max(0, Math.min(1, 1 - this.jumpT / this.jumpD)), arc = Math.sin(u * Math.PI);
+      bPY += arc * this.jumpH + this.jumpFrom * (1 - u); bPZ = arc * this.lunge;
+      if (this.spin) bRY = u * Math.PI * 2;
     }
     const L = (a, b, f = k) => a + (b - a) * f;
     const b = this.body;
     b.rotation.x = L(b.rotation.x, bRX); b.rotation.z = L(b.rotation.z, bRZ);
-    b.rotation.y = P === 'shake' ? bRY : L(b.rotation.y, bRY);
+    if (this.spin && this.jumpT <= 0) { this.spin = false; b.rotation.y = 0; }
+    b.rotation.y = P === 'shake' || this.spin ? bRY : L(b.rotation.y, bRY);
     b.position.x = L(b.position.x, bPX);
     b.position.z = bPZ;
     b.position.y = this.jumpT > 0 || moving ? bPY : L(b.position.y, bPY);

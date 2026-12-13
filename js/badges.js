@@ -187,6 +187,7 @@ export function createBadges({ state, save, things, restore, showRoom, getRoom, 
     pointT = .8;
   }
   banner.addEventListener('click', guide);
+  const wants = (on, arg) => !banner.hidden && M[S.now].on === on && (!M[S.now].arg || M[S.now].arg.includes(arg));
 
   // ---------- Álbum ----------
   const cells = M.map((m, i) => {
@@ -231,5 +232,5 @@ export function createBadges({ state, save, things, restore, showRoom, getRoom, 
 
   askT = 1.5;
   render();
-  return { emit, update, pickables, talk, start() { started = true; askT = 1.5; render(); } };
+  return { wants, emit, update, pickables, talk, start() { started = true; askT = 1.5; render(); } };
 }
