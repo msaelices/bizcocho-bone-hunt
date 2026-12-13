@@ -1064,6 +1064,17 @@ $('#play').disabled = false;
 $('#play').classList.add('ready');
 $('#loading').hidden = true;
 $('#play').addEventListener('click', start);
+// Partida nueva: se mantiene pulsado 2 segundos, para que no la borren sin querer. Solo se conserva el sonido.
+let resetT = 0;
+const resetBtn = $('#reset');
+resetBtn.addEventListener('pointerdown', () => {
+  clearTimeout(resetT); resetBtn.classList.add('holding');
+  resetT = setTimeout(() => {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ found: [], muted: state.muted })); } catch (e) {}
+    location.reload();
+  }, 2000);
+});
+['pointerup', 'pointerleave', 'pointercancel'].forEach(e => resetBtn.addEventListener(e, () => { clearTimeout(resetT); resetBtn.classList.remove('holding'); }));
 $('#again').addEventListener('click', restart);
 document.querySelectorAll('.room-btn').forEach(b => b.addEventListener('pointerdown', () => {
   audio();

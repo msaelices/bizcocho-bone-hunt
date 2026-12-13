@@ -51,7 +51,7 @@ con una oreja marrón y una mancha en el ojo que ha perdido **10 huesos** por la
 - Si pasa un rato sin encontrar nada, algo se mueve para dar una pista.
 
 Con los 10 huesos hay fiesta 🎉 y se puede volver a empezar con 🔄.
-El progreso y la ropa se guardan en la tablet.
+El progreso y la ropa se guardan en la tablet. Para empezar de cero, deja pulsado 2 segundos **🔄 Partida nueva** en la pantalla de inicio.
 
 No hace falta saber leer. No hay anuncios, ni conexiones externas (la voz es la del propio dispositivo). Todo está hecho con código:
 el perrito, los muebles y los objetos son modelos 3D construidos con formas básicas
