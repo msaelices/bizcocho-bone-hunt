@@ -73,6 +73,7 @@ export function createMischief(ctx) {
   const mess = [];      // { room, pts, objs: [mesh], parts?: [] }
   const pieces = [];    // trozos con física
   let busyT = 0;        // Bizcocho está haciendo una trastada
+  let going = null;     // camino hacia lo que va a morder
   let sofaRips = 0, bedRips = 0;
 
   const soilMat = mat('#6b4423', { roughness: 1 });
@@ -204,6 +205,7 @@ export function createMischief(ctx) {
   function stepPaper() {
     if (!paper) return;
     const last = paper.pts[paper.pts.length - 1];
+    if (!dog.path.length) { endPaper(); busyT = 0; return; } // otra cosa le ha cortado la carrera
     const now = dog.mouth.getWorldPosition(V()); now.y = 0;
     if (now.distanceTo(last) > .15) {
       paper.pts.push(now);
@@ -231,6 +233,7 @@ export function createMischief(ctx) {
     const target = V(t.g.position.x, 0, t.g.position.z + .5);
     walkDog(target, 5, () => {
       dog.faceLock = Math.atan2(t.g.position.x - dog.root.position.x, t.g.position.z - dog.root.position.z);
+      going = null;
       dog.setPose('chew', 1.1);
       sfx.growl(); setTimeout(sfx.growl, 450);
       setTimeout(() => {
@@ -242,6 +245,7 @@ export function createMischief(ctx) {
       }, 1050);
     });
     return true;
+    going = dog.path;
   }
 
   // Sofá y cama: arrancar relleno
@@ -250,7 +254,7 @@ export function createMischief(ctx) {
     const ri = kind === 'sofa' ? ROOMS.findIndex(r => r.id === 'salon') : ROOMS.findIndex(r => r.id === 'cuarto');
     const cx = cxOf(ri);
     const spot = kind === 'sofa' ? V(cx + rand(1.2, 3.4), .8, -2.65) : V(cx + rand(1.6, 3.2), .95, -2.0);
-    busyT = 5;
+    busyT = 5; going = null;
     walkDog(V(spot.x, 0, spot.z + .6), 5, () => {
       dog.faceLock = Math.PI;
       dog.setPose('chew', 1.2);
@@ -491,8 +495,9 @@ export function createMischief(ctx) {
     const list = [];
     if (mom.state !== 'away') return list;
     const salon = ROOMS.findIndex(r => r.id === 'salon'), cuarto = ROOMS.findIndex(r => r.id === 'cuarto');
-    if (ri === salon && sofaRips < 4) list.push({ c: V(cxOf(ri) + 2.3, .7, -2.9), r: 1.3, bias: -2.5, tap: () => ripFurniture('sofa') });
-    if (ri === cuarto && bedRips < 4) list.push({ c: V(cxOf(ri) + 2.3, .7, -2.85), r: 1.3, bias: -2.5, tap: () => ripFurniture('bed') });
+    if (ri === salon && sofaRips < 4) list.push({ c: V(cxOf(ri) + 2.3, .7, -2.9), r: 1.3, bias: -1.5, tap: () => ripFurniture('sofa') });
+    if (ri === cuarto && bedRips < 4) list.push({ c: V(cxOf(ri) + 2.3, .7, -2.85), r: 1.3, bias: -1.5, tap: () => ripFurniture('bed') });
+    if (going && dog.path !== going) { going = null; if (!paper) busyT = 0; } // le han mandado a otro sitio
     return list;
   }
 

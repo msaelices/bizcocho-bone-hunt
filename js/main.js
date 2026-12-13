@@ -238,8 +238,8 @@ function knock(t) {
   const first = t.state === 'rest';
   t.state = 'fly'; t.t = 0; t.wiggle = 0;
   if (first) {
-    t.vel.set(rand(-1.3, 1.3), rand(2.6, 3.8), rand(1.8, 3.0));
-    if (t.def.p[2] < -3.85) t.vel.set(rand(-.6, .6), 1.2, 2.2); // cuadro de la pared
+    t.vel.set(rand(.4, 1.2) * (Math.random() < .5 ? -1 : 1), rand(2, 3), rand(1.2, 1.9)); // cae cerca, sin salirse de plano
+    if (t.def.p[2] < -3.85) t.vel.set(rand(-.6, .6), 1.2, 1.7); // cuadro de la pared
     sfx.whoosh();
   } else {
     t.vel.set(rand(-1.5, 1.5), rand(3, 4), rand(-.5, 1.5));
@@ -295,7 +295,7 @@ function stepThing(t, dt) {
   if (box3.min.x < cx - lim) { t.g.position.x += cx - lim - box3.min.x; t.vel.x = Math.abs(t.vel.x) * .5; }
   if (box3.max.x > cx + lim) { t.g.position.x -= box3.max.x - (cx + lim); t.vel.x = -Math.abs(t.vel.x) * .5; }
   if (box3.min.z < -ROOM_D / 2 + .15) { t.g.position.z += -ROOM_D / 2 + .15 - box3.min.z; t.vel.z = Math.abs(t.vel.z) * .5; }
-  if (box3.max.z > ROOM_D / 2 - .3) { t.g.position.z -= box3.max.z - (ROOM_D / 2 - .3); t.vel.z = -Math.abs(t.vel.z) * .5; }
+  if (box3.max.z > ROOM_D / 2 - 1.2) { t.g.position.z -= box3.max.z - (ROOM_D / 2 - 1.2); t.vel.z = -Math.abs(t.vel.z) * .5; }
   const onFloor = box3.min.y < .02;
   if ((onFloor && t.vel.lengthSq() < .08) || t.t > 5) {
     t.state = 'down'; t.vel.set(0, 0, 0); t.ang.set(0, 0, 0);
@@ -492,6 +492,7 @@ function walkDogNear(p, off = .5, speed = 4.2) {
 const PAUSE = .16;    // se gira hacia la cosa antes de saltar
 const errands = [];   // cosas tocadas que esperan su turno
 let errand = null;    // { t, path, hitT }: a por la que va ahora (hitT: ya ha llegado y está saltando)
+let sniff = null;     // lo último que ha tirado: se acerca a olerlo
 function askKnock(t) {
   if (t.state !== 'rest' && t.state !== 'down') return;
   if (t.state === 'rest') t.wiggle = .5; // se nota el toque aunque el perrito aún no haya llegado
@@ -500,7 +501,7 @@ function askKnock(t) {
   errands.push(t);
 }
 function clearErrands() {
-  errands.length = 0;
+  errands.length = 0; sniff = null;
   if (errand && errand.hitT != null) dog.faceLock = null;
   errand = null;
 }
@@ -518,12 +519,21 @@ function stepErrands(dt) {
     }
     errand = null;
     if (!care.busy()) dog.faceLock = null;
-    if (t.state === 'rest') { knock(t); setTimeout(sfx.bark, 150); }
+    if (t.state === 'rest') { knock(t); sniff = t; setTimeout(sfx.bark, 150); }
     return;
   }
   // otra cosa le ha cambiado el camino (un hueso, la comida...): lo retoma después
   if (errand && dog.path !== errand.path) { errands.unshift(errand.t); errand = null; }
-  if (errand || !errands.length || care.busy() || mischief.busy() || dog.jumpT > 0) return;
+  if (errand || care.busy() || mischief.busy() || dog.jumpT > 0) return;
+  if (!errands.length) {
+    if (!sniff || sniff.state === 'fly') return;
+    if (sniff.state === 'down' && sniff.g.position.z > dog.root.position.z + .5) {
+      const p = sniff.g.position, side = p.x > dog.root.position.x ? -1 : 1;
+      walkDog(new THREE.Vector3(p.x + side * .85, 0, p.z + .1), 3.5);
+    }
+    sniff = null;
+    return;
+  }
   const t = errands.shift();
   if (t.state === 'down') { mischief.chew(t); return; }
   if (t.state !== 'rest') return;
@@ -535,6 +545,36 @@ function stepErrands(dt) {
   errand = { t, path: dog.path, hitT: null };
 }
 function petDog() {
+// Si Bizcocho está quieto delante de algo que se puede tocar, se aparta para que se vea
+let asideT = 0;
+const ASIDE = [0, .8, 1.6].flatMap(z => [0, .9, -.9, 1.5, -1.5, 2.2, -2.2].map(x => [x, z])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+function stepAside(dt) {
+  if (mode !== 'room' || errand || errands.length || dog.path.length || rubbing || dog.jumpT > 0 || dog.pose !== 'stand'
+    || care.busy() || mischief.busy() || mischief.momHere()) { asideT = 0; return; }
+  if ((asideT += dt) < .6) return;
+  asideT = -1.5;
+  const spots = [...bones.filter(b => b.room === current).map(b => b.holder.position),
+    ...things.filter(t => t.room === current && t.state === 'down').map(t => thingCenter(t, new THREE.Vector3())),
+    ...care.pickables(current).map(c => c.c).filter(p => p.y < .5)]; // cuencos, camita, empapador...
+  const cx = cxOf(current), here = dog.root.position, depth = camera.position.z - here.z;
+  // ¿la línea de la cámara a la cosa pasa por el perrito si se pone en (x, z)?
+  const hidden = (x, z) => spots.reduce((sum, p) => {
+    const camX = cx + clampN(x - cx, -3.4, 3.4), camZ = z + depth;
+    if (Math.hypot(p.x - x, p.z - z) < .5) return sum + 2; // justo encima
+    if (p.z > z) return sum;
+    const k = (camZ - z) / (camZ - p.z);
+    return sum + (Math.abs(camX + (p.x - camX) * k - x) < .45 && p.z > z - 3.5 ? 1 : 0);
+  }, 0);
+  let best = null, score = hidden(here.x, here.z);
+  if (!score) return;
+  for (const [dx, dz] of ASIDE) {
+    const p = nav.clamp(new THREE.Vector3(here.x + dx, 0, here.z + dz), current);
+    if (Math.hypot(p.x - here.x, p.z - here.z) < .4 || !nav.isFree(current, p.x, p.z)) continue;
+    const n = hidden(p.x, p.z);
+    if (n < score) { score = n; best = p; }
+  }
+  if (best) walkDog(best, 2.6);
+}
   sfx.bark(); dog.happy(1.6);
   hearts(v3.copy(dog.root.position).add(new THREE.Vector3(0, 2 * DOG_SCALE, 0)));
 }
@@ -575,9 +615,9 @@ function computeView() {
   } else {
     // primer plano del perrito (intro, armario, fiesta)
     const portrait = aspect < 1;
-    const d = portrait ? 5.2 / Math.max(.6, aspect) * .75 : 4.6;
+    const d = (portrait ? 5.2 / Math.max(.6, aspect) * .75 : 4.6) * (mode === 'win' ? 1.35 : 1);
     wantTarget.set((mode === 'wardrobe' && !portrait ? 1.15 : 0), 1.05 - (portrait && mode === 'wardrobe' ? .7 : 0), 0).multiplyScalar(DOG_SCALE).add(p);
-    wantTarget.y -= p.y;
+    wantTarget.y += (mode === 'win' ? .2 : 0) - p.y; // sitio para el «¡Bravo!»
     wantPos.copy(wantTarget).addScaledVector(new THREE.Vector3(0, .32, 1).normalize(), d * DOG_SCALE);
   }
 }
@@ -611,7 +651,7 @@ function showRoom(id) {
     renderWardrobe();
     walkDog(new THREE.Vector3(cxOf(ri), 0, .7), 4);
   } else if (changed && dogRoom() !== ri) {
-    walkDog(new THREE.Vector3(cxOf(ri) - 1.5, 0, 1.2), 4);
+    walkDog(new THREE.Vector3(cxOf(ri) + (id === 'cuarto' ? -.1 : -1.5), 0, id === 'cuarto' ? 1.5 : 1.2), 4); // sin pisar la camita
   }
   sfx.whoosh();
   resetIdle();
@@ -843,6 +883,7 @@ function loop() {
 
   renderer.render(scene, camera);
 
+  stepAside(dt);
   // calidad adaptable: si va lento, baja la resolución
   frameAcc += dt; frames++;
   if (frameAcc > 2) {

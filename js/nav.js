@@ -90,5 +90,5 @@ export function createNav({ cxOf, count, width, zMin, zMax }) {
     return out;
   }
 
-  return { add, clamp, route, standBefore, boxes: (ri) => boxes[ri] };
+  return { add, clamp, route, standBefore, isFree: free, boxes: (ri) => boxes[ri] };
 }
