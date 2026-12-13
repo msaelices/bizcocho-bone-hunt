@@ -55,9 +55,10 @@ button { font: inherit; border: 0; cursor: pointer; padding: 0; background: none
 #album { position: fixed; inset: 0; z-index: 32; display: grid; place-items: center; background: rgba(70, 30, 90, .45); }
 #album .page { position: relative; padding: 3.5vmin; border-radius: 5vmin; background: #fff8ee; box-shadow: 0 1.4vmin 0 rgba(0, 0, 0, .15); animation: albumin .35s cubic-bezier(.3, 1.5, .5, 1); }
 @keyframes albumin { from { transform: scale(.5); opacity: 0; } }
-#album .grid { display: grid; grid-template-columns: repeat(5, auto); gap: 2vmin 2.4vmin; }
+#album .grid { display: grid; grid-template-columns: repeat(6, auto); gap: 2vmin 2.2vmin; }
 #album .grid button { position: relative; display: grid; }
-#album .grid .medal { --s: 14.5vmin; }
+#album .grid .medal { --s: 13.5vmin; }
+@media (orientation: portrait) { #album .grid { grid-template-columns: repeat(4, auto); } #album .grid .medal { --s: 17vmin; } }
 #album .grid button:not(.got) .medal { background: #cbb9d8; }
 #album .grid button:not(.got) .medal i { background: #e9dff1; filter: grayscale(1) brightness(.75) contrast(.8); }
 #album .grid button.now { border-radius: 4vmin; box-shadow: 0 0 0 .8vmin #ffb020; }

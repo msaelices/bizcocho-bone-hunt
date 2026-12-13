@@ -182,6 +182,11 @@ export function createMischief(ctx) {
     }
     addMess(room, pts, objs);
   }
+  // Cosas sueltas que caen al suelo (lo que sale de la nevera)
+  function toss(objs, pos, room, pts, power = 1) {
+    objs.forEach(m => { m.position.copy(pos); addPiece(m, room, V(rand(-1, 1.4) * power, rand(1, 2), rand(1.2, 2.2) * power), V(rand(-5, 5), rand(-5, 5), rand(-5, 5))); });
+    addMess(room, pts, objs);
+  }
   // La bola pesada hace añicos lo que es duro
   function smash(t) { if (t.state !== 'broken' && t.state !== 'gone' && !BREAK[t.def.k]) breakThing(t); }
 
@@ -523,7 +528,7 @@ export function createMischief(ctx) {
   function reset() { tidy(null); sofaRips = bedRips = 0; mom.timeLeft = MOM_TIME; }
 
   return {
-    update, chew, shards, smash, pickables, tidy, reset, messScore,
+    update, chew, shards, toss, mess: addMess, smash, pickables, tidy, reset, messScore,
     mend: () => { if (sofaRips >= 4) sofaRips = 0; if (bedRips >= 4) bedRips = 0; },
     busy: () => busyT > 0 || !!paper,
     stop: () => { if (paper) endPaper(); busyT = 0; dog.faceLock = null; },

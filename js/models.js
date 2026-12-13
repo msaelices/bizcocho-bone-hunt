@@ -409,13 +409,32 @@ export const FURNITURE = {
   },
   fridge() {
     const m = shiny('#e9fbff');
-    return group(mesh(G.box(1.3, 2.7, 1.0, .15), m, 0, 1.35, 0), mesh(G.box(1.28, .03, .02, .01), mat('#b8dce8'), 0, 1.75, .5),
-      mesh(G.box(.06, .5, .08, .03), metal, .5, 2.15, .52), mesh(G.box(.06, .5, .08, .03), metal, .5, 1.35, .52));
+    // por dentro, con luz, baldas y comida; la puerta gira por la izquierda
+    const inside = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 2.45), new THREE.MeshBasicMaterial({ color: '#fff3c4' })); inside.position.set(0, 1.35, .41);
+    const door = group(mesh(G.box(1.3, 2.68, .1, .04), m, .65, 1.35, .05), mesh(G.box(1.28, .03, .02, .01), mat('#b8dce8'), .65, 1.75, .1),
+      mesh(G.box(.06, .5, .08, .03), metal, 1.15, 2.15, .13), mesh(G.box(.06, .5, .08, .03), metal, 1.15, 1.35, .13));
+    door.position.set(-.65, 0, .42);
+    const g = group(mesh(G.box(1.3, 2.7, .9, .06), m, 0, 1.35, -.05), inside, door);
+    [.75, 1.35, 1.95].forEach((y, r) => {
+      g.add(mesh(G.box(1.1, .03, .08, .01), mat('#cfe9f5'), 0, y, .42));
+      ['#f0433a', '#66d17a', '#ffa63d'].forEach((c, i) => g.add(scl(mesh(G.sphere(.1, 16, 12), mat(c), -.32 + i * .32, y + .12, .42), 1, (i + r) % 2 ? 1.3 : .9, .3)));
+    });
+    g.userData = { door };
+    return g;
   },
   counter(w = 3.2) {
     const g = group(mesh(G.box(w, 1.2, 1.0, .05), shiny('#ffffff'), 0, .6, 0), mesh(G.box(w + .1, .1, 1.1, .03), mat('#ff9fbf', { roughness: .3 }), 0, 1.25, 0));
     for (let i = 0; i < 3; i++) {
       const x = -w / 2 + w / 6 + i * w / 3;
+      if (!i) { // la lavadora
+        const drum = new THREE.Group(); drum.position.set(x, .55, .54);
+        drum.add(rot(mesh(G.cyl(.27, .27, .02, 32), mat('#4a6a8a', { roughness: .3 })), Math.PI / 2, 0, 0));
+        ['#ff6fa3', '#ffd23f', '#66d17a'].forEach((c, k) => drum.add(scl(mesh(G.sphere(.1, 14, 10), plush(c), Math.cos(k * 2.1) * .13, Math.sin(k * 2.1) * .13, .02), 1.3, .8, .3)));
+        g.add(mesh(G.box(w / 3 - .08, 1.05, .05, .04), shiny('#f4f8fb'), x, .62, .5), drum, mesh(G.torus(.29, .045), metal, x, .55, .55),
+          mesh(G.sphere(.045), mat('#ff6fa3'), x - .3, 1.03, .54), mesh(G.sphere(.045), mat('#66d17a'), x - .17, 1.03, .54), mesh(G.box(.3, .08, .03, .01), mat('#2b3a55'), x + .22, 1.03, .53));
+        g.userData = { drum };
+        continue;
+      }
       g.add(mesh(G.box(w / 3 - .12, .95, .04, .03), mat('#fff4e0'), x, .58, .5), mesh(G.sphere(.05), gold, x + .3, .8, .55));
     }
     return g;

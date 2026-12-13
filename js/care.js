@@ -425,7 +425,6 @@ export function createCare(ctx) {
       list.push({ c: pad.position.clone().add(V(0, .1, 0)), r: .8, tap: peeOnPad });
       list.push({ c: showerHead.clone(), r: .6, tap: rinse });
       list.push({ c: tub.position.clone().add(V(0, .6, .2)), r: .95, tap: () => { if (act && act.type === 'bath') scrub(2); else goBath(); } });
-      list.push({ c: toilet.position.clone().add(V(0, .7, 0)), r: .7, tap: () => { sfx.flush(); for (let i = 0; i < 14; i++) burst(toilet.position.clone().add(V(0, .7, .1)), 1, ['#7cc8ff', '#ffffff']); } });
     }
     puddles.filter(p => p.room === ri && !p.cleaning).forEach(p => list.push({ c: p.g.position.clone().add(V(0, .1, 0)), r: .75, tap: () => cleanPuddle(p) }));
     if (ball.visible && !ballS.held && ballS.room === ri) list.push({ c: ball.position.clone(), r: .5, tap: kickBall });

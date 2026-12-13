@@ -25,13 +25,20 @@ const M = [
   { id: 'plush', icon: '🦄', c: '#9b5de5', text: '¡Destroza el unicornio!', on: 'break', arg: ['unicorn'], room: 'cuarto' },
   { id: 'mud', icon: '🐾', c: '#a8703f', text: '¡Corre y deja huellas de barro!', on: 'mud', n: 8 },
   { id: 'caught', icon: '😱', c: '#e5484d', text: '¡Haz un desastre y que te pille mamá!', on: 'caught' },
+  // las nuevas van al final: lo guardado en la tablet depende del orden
+  { id: 'piano', icon: '🎹', c: '#7a5cff', text: '¡Toca el piano con las patas!', on: 'piano', spot: 'piano', room: 'cuarto' },
+  { id: 'fridge', icon: '🧀', c: '#3d8bfd', text: '¡Asalta la nevera!', on: 'fridge', spot: 'fridge', room: 'cocina' },
+  { id: 'washer', icon: '🫧', c: '#ff6fa3', text: '¡Pon la lavadora y llena la cocina de espuma!', on: 'washer', spot: 'washer', room: 'cocina' },
+  { id: 'birds', icon: '🐦', c: '#ffb020', text: '¡Asusta a los pájaros del jardín!', on: 'birds', spot: 'birds', room: 'jardin' },
 ];
 const CHEERS = ['¡Ja, ja, ja! ¡Qué travieso!', '¡Menudo lío! ¡Me encanta!', '¡Toma insignia, granuja!', '¡Así se hace, Bizcocho!', '¡Qué desastre más bonito!'];
 const zeros = () => M.map(() => 0);
-export const validBadges = (b) => b && [b.times, b.part].every(a => Array.isArray(a) && a.length === M.length && a.every(n => Number.isInteger(n) && n >= 0)) && M[b.now]
-  ? b : { times: zeros(), part: zeros(), now: 0 }; // times: veces ganada; part: a medias; now: la que pide
+const isCount = (a) => Array.isArray(a) && a.length <= M.length && a.every(n => Number.isInteger(n) && n >= 0);
+const pad = (a) => M.map((m, i) => a[i] || 0); // una partida de antes puede tener menos insignias
+export const validBadges = (b) => b && isCount(b.times) && isCount(b.part) && M[b.now]
+  ? { times: pad(b.times), part: pad(b.part), now: b.now } : { times: zeros(), part: zeros(), now: 0 }; // times: veces ganada; part: a medias; now: la que pide
 
-export function createBadges({ state, save, things, restore, showRoom, getRoom, getMode, openTab, garden, spot, floorAhead, pointAt, focus, mischief, care, parrot, celebrate }) {
+export function createBadges({ state, save, things, restore, showRoom, getRoom, getMode, openTab, garden, toys, spot, floorAhead, pointAt, focus, mischief, care, parrot, celebrate }) {
   const S = state.badges;
   const $ = (s) => document.querySelector(s);
   const banner = $('#mission'), toes = [...document.querySelectorAll('#paw .toe')];
@@ -39,6 +46,8 @@ export function createBadges({ state, save, things, restore, showRoom, getRoom, 
   const need = (m) => m.n || 1;
   const round = () => Math.min(...S.times);      // al ganarlas todas, se pueden volver a ganar
   const isOpen = (i) => S.times[i] === round();
+  const nextOpen = () => M.findIndex((m, i) => isOpen(i));
+  if (!isOpen(S.now)) S.now = nextOpen();       // partida de antes de que hubiera insignias nuevas
   const total = () => S.times.reduce((a, b) => a + b, 0);
   const won = [];         // recién ganadas, a la espera de enseñarlas
   let seen = total();     // las que ya se han enseñado
@@ -77,6 +86,7 @@ export function createBadges({ state, save, things, restore, showRoom, getRoom, 
     }
     if (m.on === 'glass') garden.mend();
     if (m.on === 'dig') garden.refill();
+    toys.ready(m.id);
     if (m.id === 'knock') {
       const spare = things.filter(t => t.state !== 'rest' && t.room < 4);
       for (let have = things.filter(t => t.room < 4 && t.state === 'rest').length; have < need(m) + 3 && spare.length; have++) restore(spare.pop());
@@ -127,7 +137,7 @@ export function createBadges({ state, save, things, restore, showRoom, getRoom, 
     button.classList.remove('pop'); void button.offsetWidth; button.classList.add('pop');
     sfx.pop();
     if (won.length) return;
-    if (!isOpen(S.now)) { S.now = M.findIndex((m, i) => isOpen(i)); save(); askT = party ? 2.5 : 1; }
+    if (!isOpen(S.now)) { S.now = nextOpen(); save(); askT = party ? 2.5 : 1; }
     else if (party) askT = 2.5;
     render();
   }

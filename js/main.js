@@ -11,6 +11,7 @@ import { createMischief } from './mischief.js';
 import { createParrot } from './parrot.js';
 import { createTasks } from './tasks.js';
 import { createGarden } from './garden.js';
+import { createToys } from './toys.js';
 import { createBadges, validBadges } from './badges.js';
 
 const TOTAL_BONES = 10;
@@ -91,7 +92,7 @@ const ROOMS = [
       ['counter', [3.0, 0, -3.4]],
     ],
     objs: [
-      { k: 'magnet', p: [-3.7, 1.6, -2.78] },
+      { k: 'magnet', p: [-3.7, 1.6, -2.74] },
       { k: 'honey', p: [-4.0, 2.7, -3.3], bone: 'c1' },
       { k: 'cake', p: [-.7, 1.12, -.5], bone: 'c2' },
       { k: 'apple', p: [-.05, 1.12, -.25] },
@@ -170,6 +171,7 @@ const nav = createNav({ cxOf, count: ROOMS.length, width: ROOM_W, zMin: -3.55, z
 const SOLID = ['sofa', 'fridge', 'chair', 'counter', 'bed', 'nightstand', 'sink', 'wardrobe']; // por debajo de la mesa sí se pasa
 const SUPPORT = [...SOLID, 'table', 'shelf'];
 
+const fixtures = {}; // muebles que funcionan: 'habitación.mueble'
 function addFurniture(room, i) {
   const cx = cxOf(i);
   const floorMat = new THREE.MeshStandardMaterial({ map: room.floor(), roughness: .75 });
@@ -186,6 +188,7 @@ function addFurniture(room, i) {
     const f = FURNITURE[name](...args);
     f.position.set(cx + p[0], p[1], p[2]);
     f.rotation.y = ry;
+    fixtures[`${room.id}.${name}`] = f;
     f.traverse(o => { if (o.isMesh) { o.receiveShadow = true; if (o.castShadow === undefined) o.castShadow = true; } });
     scene.add(f);
     if (SUPPORT.includes(name)) nav.add(i, f, SOLID.includes(name));
@@ -422,16 +425,18 @@ function puff(pos) {
     scene.add(s);
   }
 }
-const heartTex = emojiTex('💗');
-function hearts(pos) {
-  for (let i = 0; i < 4; i++) {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTex, depthWrite: false, transparent: true }));
+const heartTex = emojiTex('💗'), emojiTexs = { '💗': heartTex };
+function emojis(pos, e, n = 4) {
+  const map = emojiTexs[e] ||= emojiTex(e);
+  for (let i = 0; i < n; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthWrite: false, transparent: true }));
     s.position.set(pos.x + rand(-.4, .4), pos.y + rand(0, .3), pos.z + rand(-.2, .2));
     s.scale.set(.4, .4, 1);
     particles.push({ s, v: new THREE.Vector3(rand(-.3, .3), rand(1.2, 1.8), 0), life: 1.3 + i * .1, max: 1.3, g: -.3 });
     scene.add(s);
   }
 }
+const hearts = (pos) => emojis(pos, '💗');
 function stepParticles(dt) {
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
@@ -615,7 +620,7 @@ function petDog() {
 }
 
 // ---------- Cámara ----------
-let care = null, mischief = null, badges = null, garden = null, tasks = null;
+let care = null, mischief = null, badges = null, garden = null, tasks = null, toys = null;
 const busyHere = () => tasks.busy() || garden.busy();
 function emit(on, arg) { if (badges) badges.emit(on, arg); }
 let current = 0;
@@ -651,7 +656,7 @@ function computeView() {
     const d = Math.max(bathing ? 5.4 : 4.5, 2.3 / (tanV * aspect));
     const [left, right] = lookLimits(dogRoom(), p.z);
     wantTarget.set(clampN(p.x, left, right), bathing ? 1.7 : .95, p.z - .3);
-    wantTarget.y += dog.body.position.y * DOG_SCALE * .4; // acompaña los saltos altos
+    wantTarget.y += dog.body.position.y * DOG_SCALE * .4 + Math.max(0, p.y - .65) * .6; // acompaña los saltos altos
     if (focusT > 0) { wantTarget.x += (clampN(focusAt.x, left, right) - wantTarget.x) * .75; wantTarget.z += (Math.max(-2.4, focusAt.z) - wantTarget.z) * .5; }
     wantPos.set(Math.sin(lookYaw) * d, d * .24, Math.cos(lookYaw) * d).add(wantTarget);
     wantPos.x = clampN(wantPos.x, left - 1.2, right + 1.2); // sin atravesar las paredes
@@ -782,7 +787,7 @@ care = createCare({
 
 mischief = createMischief({
   scene, dog, things, cxOf, walkDog, roomAt, burst, hearts, camera, renderer, care, state, ROOMS,
-  getMode: () => mode, getCurrent: () => current, showRoom, tidyRoom: (i) => { tidy(i); garden.tidy(i); }, emit,
+  getMode: () => mode, getCurrent: () => current, showRoom, tidyRoom: (i) => { tidy(i); garden.tidy(i); toys.tidy(i); }, emit,
 });
 
 tasks = createTasks({ dog, walkDog, care, mischief });
@@ -791,12 +796,17 @@ garden = createGarden({
   getRoom: () => current, talk: (text) => badges.talk(text), tasks,
 });
 
+toys = createToys({
+  scene, dog, nav, cxOf, roomIndex, fixtures, tasks, burst, emojis, hearts, emit, state, mischief, things, knock, dogRoom,
+});
+
 const parrot = createParrot({ scene, nav, cxOf, rooms: ROOMS, dog });
 badges = createBadges({
-  state, save, things, restore, showRoom, mischief, care, garden, parrot, focus, pointAt: care.pointAt,
+  state, save, things, restore, showRoom, mischief, care, garden, toys, parrot, focus, pointAt: care.pointAt,
   getRoom: () => ROOMS[current] && ROOMS[current].id, getMode: () => mode,
   openTab: (slot) => { wardrobeTab = slot; showRoom('armario'); },
   spot: (k) => k === 'rug' ? new THREE.Vector3(-1.3, 0, .8) : k === 'glass' ? garden.hintSpot() : k === 'dig' ? garden.digSpot()
+    : ['piano', 'fridge', 'washer', 'birds'].includes(k) ? toys.spot(k)
     : new THREE.Vector3(cxOf(current) + (dog.root.position.x - cxOf(current) > 2.3 ? 1.5 : 3.1), 1.2, -2.6), // sofá o cama: el lado que no tapa Bizcocho
   floorAhead: () => { const cx = cxOf(current); return new THREE.Vector3(cx + (dog.root.position.x > cx ? -2.5 : 2.5), .3, 1.5); },
   celebrate: () => { sfx.fanfare(); startConfetti(); dog.happy(3); },
@@ -870,6 +880,7 @@ renderer.domElement.addEventListener('pointerdown', (ev) => {
       const add = (c, bias = 0) => see(c.c) && consider(c.c, c.r, 'care', { tap: () => { enterRoom(ri); c.tap(); } }, c.bias ?? bias);
       mischief.pickables(ri).forEach(c => add(c));
       garden.pickables(ri).forEach(c => add(c));
+      toys.pickables(ri).forEach(c => add(c));
       bones.filter(b => b.room === ri && see(b.holder.position)).forEach(b => consider(b.holder.position, .6, 'bone', b, 1.5));
       things.filter(t => t.room === ri && t.g.visible && t.state !== 'gone').forEach(t => { const c = thingCenter(t, new THREE.Vector3()); if (see(c)) consider(c, t.radius, 'thing', t, .9); }); // por delante de la bañera y los muebles grandes
       care.pickables(ri).forEach(c => add(c, .2));
@@ -941,7 +952,7 @@ function win() {
 function restart() {
   state.found = []; save();
   bones.splice(0).forEach(b => scene.remove(b.holder));
-  ROOMS.forEach((r, i) => tidy(i));
+  ROOMS.forEach((r, i) => { tidy(i); toys.tidy(i); });
   mischief.reset(); garden.reset(); care.clearPuddles(null);
   $('#win').hidden = true;
   $('#bar').hidden = false;
@@ -986,6 +997,7 @@ function loop() {
   mischief.update(dt);
   garden.update(dt);
   tasks.update(dt);
+  toys.update(dt);
   parrot.goTo(Math.max(0, current)); parrot.update(dt);
   badges.update(dt);
   stepRun(dt);
@@ -1037,7 +1049,7 @@ document.querySelectorAll('.room-btn').forEach(b => b.addEventListener('pointerd
   if (mode === 'win') return;
   if (roomIndex[b.dataset.room] !== current || mode !== (b.dataset.room === 'armario' ? 'wardrobe' : 'room')) showRoom(b.dataset.room);
 }));
-$('#tidy').addEventListener('pointerdown', () => { audio(); sfx.boing(); clearErrands(); tidy(current); garden.tidy(current); mischief.tidy(current); care.clearPuddles(current); });
+$('#tidy').addEventListener('pointerdown', () => { audio(); sfx.boing(); clearErrands(); tidy(current); garden.tidy(current); toys.tidy(current); mischief.tidy(current); care.clearPuddles(current); });
 $('#ball').addEventListener('pointerdown', () => { audio(); care.throwBall(); });
 const muteBtn = $('#mute');
 muteBtn.textContent = state.muted ? '🔇' : '🔊';
