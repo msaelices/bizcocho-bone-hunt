@@ -771,7 +771,7 @@ renderer.domElement.addEventListener('pointerdown', (ev) => {
     care.pickables(current).forEach(c => consider(c.c, c.r, 'care', c, .2));
     badges.pickables(ROOMS[current].id).forEach(c => consider(c.c, c.r, 'care', c, c.bias));
   }
-  consider(v3.copy(dog.root.position).add(new THREE.Vector3(0, .5, .1)), .52, 'dog', dog, 1);
+  [.32, .72].forEach(y => consider(v3.copy(dog.root.position).add(new THREE.Vector3(0, y, .05)), .36, 'dog', dog, 1)); // ajustado, para no quitarle el toque a lo que tiene al lado
   const act = care.activity;
   if (best) {
     if (best.kind === 'bone') onTap(ev, () => { if (bones.includes(best.ref)) collectBone(best.ref); });
