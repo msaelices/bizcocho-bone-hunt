@@ -218,9 +218,12 @@ export const WARDROBE = {
 export const SLOTS = ['hat', 'glasses', 'neck', 'body'];
 
 // ---------- El perrito ----------
+// Tamaño respecto al modelo: pequeño, para que la casa se vea enorme
+export const DOG_SCALE = .5;
 export class Dog {
   constructor() {
     const root = this.root = new THREE.Group();
+    root.scale.setScalar(DOG_SCALE);
     const body = this.body = new THREE.Group();      // todo lo que sube y baja al andar
     root.add(body);
 
@@ -318,7 +321,7 @@ export class Dog {
     this.speed = 3.2;
     this.moving = false;
     this.t = 0;
-    this.jumpT = 0;
+    this.jumpT = 0; this.jumpD = .55; this.jumpH = .7; this.lunge = 0;
     this.happyT = 0;
     this.blinkT = 2;
     this.lookAt = null;
@@ -383,7 +386,13 @@ export class Dog {
   // stand | sit | sleep | side | pee | eat | shake
   setPose(p, seconds = 0) { this.pose = p; this.poseT = seconds; }
 
-  jump() { if (this.jumpT <= 0) this.jumpT = .55; }
+  jump() { if (this.jumpT <= 0) { this.jumpT = this.jumpD = .55; this.jumpH = .7; this.lunge = 0; } }
+  // salto hasta algo: `up` y `forward` en unidades de la casa. Devuelve lo que tarda en tocarlo.
+  leap(up, forward) {
+    this.jumpT = this.jumpD = .5 + Math.max(0, up) * .12;
+    this.jumpH = Math.max(.35, up) / DOG_SCALE; this.lunge = Math.max(0, forward) / DOG_SCALE;
+    return this.jumpD / 2;
+  }
   happy(sec = 1.5) { this.happyT = sec; this.jump(); }
 
   setFoam(a) { this.foamAmt = Math.max(0, Math.min(1, a)); }
@@ -416,7 +425,7 @@ export class Dog {
     let dh = this.targetHeading - this.heading;
     while (dh > Math.PI) dh -= Math.PI * 2;
     while (dh < -Math.PI) dh += Math.PI * 2;
-    this.heading += dh * Math.min(1, dt * (moving ? 10 : 4));
+    this.heading += dh * Math.min(1, dt * (moving || this.faceLock != null ? 10 : 4));
     this.root.rotation.y = this.heading;
 
     // pose temporal
@@ -426,7 +435,7 @@ export class Dog {
     // valores objetivo de la pose
     const run = moving ? Math.min(1.6, this.speed / 3.2) : 0;
     const ph = this.t * (moving ? 11 + run * 4 : 0);
-    let bRX = 0, bRY = 0, bRZ = 0, bPX = 0, bPY = 0, hRX = 0, hRZ = 0, closed = false, tailUp = 0;
+    let bRX = 0, bRY = 0, bRZ = 0, bPX = 0, bPY = 0, bPZ = 0, hRX = 0, hRZ = 0, closed = false, tailUp = 0;
     const legX = [0, 0, 0, 0], legZ = [0, 0, 0, 0];
     if (moving) {
       this.legs.forEach((l, i) => legX[i] = Math.sin(ph) * .7 * ((i === 0 || i === 3) ? 1 : -1));
@@ -455,14 +464,15 @@ export class Dog {
     }
     if (this.jumpT > 0) {
       this.jumpT -= dt;
-      const kk = 1 - this.jumpT / .55;
-      bPY += Math.sin(Math.max(0, kk) * Math.PI) * .55;
+      const arc = Math.sin(Math.max(0, Math.min(1, 1 - this.jumpT / this.jumpD)) * Math.PI);
+      bPY += arc * this.jumpH; bPZ = arc * this.lunge;
     }
     const L = (a, b, f = k) => a + (b - a) * f;
     const b = this.body;
     b.rotation.x = L(b.rotation.x, bRX); b.rotation.z = L(b.rotation.z, bRZ);
     b.rotation.y = P === 'shake' ? bRY : L(b.rotation.y, bRY);
     b.position.x = L(b.position.x, bPX);
+    b.position.z = bPZ;
     b.position.y = this.jumpT > 0 || moving ? bPY : L(b.position.y, bPY);
     this.legs.forEach((l, i) => {
       l.rotation.x = L(l.rotation.x, legX[i], Math.min(1, dt * 14));

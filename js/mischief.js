@@ -4,6 +4,7 @@
 import * as THREE from '../vendor/three.min.js';
 import { mat, mesh, G } from './models.js';
 import { sfx } from './audio.js';
+import { DOG_SCALE } from './dog.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -63,6 +64,9 @@ function makeMom() {
 
 export function createMischief(ctx) {
   const { scene, dog, things, cxOf, walkDog, burst, hearts, camera, renderer, care, state, getMode, getCurrent, showRoom, ROOMS, tidyRoom } = ctx;
+
+  // punto relativo a Bizcocho, en las medidas de su modelo
+  const dogAt = (x, y, z) => dog.root.position.clone().add(V(x, y, z).multiplyScalar(DOG_SCALE));
 
   const mess = [];      // { room, pts, objs: [mesh], parts?: [] }
   const pieces = [];    // trozos con física
@@ -222,7 +226,7 @@ export function createMischief(ctx) {
   function chew(t) {
     if (busyT > 0 || mom.state !== 'away' || care.busy()) return false;
     busyT = 6;
-    const target = V(t.g.position.x, 0, t.g.position.z + .9);
+    const target = V(t.g.position.x, 0, t.g.position.z + .5);
     walkDog(target, 5, () => {
       dog.faceLock = Math.atan2(t.g.position.x - dog.root.position.x, t.g.position.z - dog.root.position.z);
       dog.setPose('chew', 1.1);
@@ -245,7 +249,7 @@ export function createMischief(ctx) {
     const cx = cxOf(ri);
     const spot = kind === 'sofa' ? V(cx + rand(1.2, 3.4), .8, -2.65) : V(cx + rand(1.6, 3.2), .95, -2.0);
     busyT = 5;
-    walkDog(V(spot.x, 0, spot.z + 1.1), 5, () => {
+    walkDog(V(spot.x, 0, spot.z + .6), 5, () => {
       dog.faceLock = Math.PI;
       dog.setPose('chew', 1.2);
       sfx.growl();
@@ -347,12 +351,12 @@ export function createMischief(ctx) {
     mom.state = 'arriving';
     mom.root.visible = true;
     mom.root.position.set(cx + 4.2, 0, 6.5);
-    mom.goal = V(Math.max(cx - 2.6, Math.min(cx + 3.2, dog.root.position.x + 1.6)), 0, .5);
+    mom.goal = V(Math.max(cx - 2.6, Math.min(cx + 3.2, dog.root.position.x + 1.4)), 0, 1.5);
     mom.pose = 'walk';
     sfx.keys();
     setTimeout(() => bubble('👋', 'Bizcocho, ¡ya estoy en casa!'), 300);
     // Bizcocho corre a recibirla
-    setTimeout(() => walkDog(V(mom.goal.x - 1.5, 0, 1.0), 5), 600);
+    setTimeout(() => walkDog(V(mom.goal.x - 1.2, 0, 1.9), 5), 600);
   }
 
   function react() {
@@ -363,13 +367,13 @@ export function createMischief(ctx) {
       run([
         { at: 0, f: () => { mom.pose = 'shocked'; bubble('😱', '¡Bizcocho! ¿Qué has hecho?'); dog.setPose('sad', 5); } },
         { at: 2.4, f: () => { mom.pose = 'hips'; bubble('😤', null); } },
-        { at: 4.2, f: () => { dog.setPose('side', 2.5); dog.happyT = 2.5; sfx.giggle(); hearts(dog.root.position.clone().add(V(0, 1.5, 0))); } },
+        { at: 4.2, f: () => { dog.setPose('side', 2.5); dog.happyT = 2.5; sfx.giggle(); hearts(dogAt(0, 1.5, 0)); } },
         { at: 5.4, f: () => { mom.pose = 'laugh'; bubble('😂', '¡Ay, qué perrito más travieso!'); } },
         { at: 7.6, f: () => showCard(score) },
       ]);
     } else {
       run([
-        { at: 0, f: () => { mom.pose = 'wave'; bubble('🥰', '¡Qué bueno eres, Bizcocho!'); dog.happy(2); hearts(dog.root.position.clone().add(V(0, 2, 0))); } },
+        { at: 0, f: () => { mom.pose = 'wave'; bubble('🥰', '¡Qué bueno eres, Bizcocho!'); dog.happy(2); hearts(dogAt(0, 2, 0)); } },
         { at: 1.8, f: () => { mom.pose = 'pet'; hearts(mom.root.position.clone().add(V(0, 3, 0))); sfx.giggle(); } },
         { at: 4.0, f: () => showCard(score) },
       ]);

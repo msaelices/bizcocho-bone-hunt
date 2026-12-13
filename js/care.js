@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.min.js';
 import { PROPS } from './models.js';
 import { tex, emojiTex } from './textures.js';
 import { sfx } from './audio.js';
+import { DOG_SCALE } from './dog.js';
 
 // Cada necesidad sube poco a poco (por segundo de juego). A partir de ALERT aparece su bocadillo.
 export const NEEDS = {
@@ -19,10 +20,12 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const DAY_BG = new THREE.Color('#ffe3ee'), NIGHT_BG = new THREE.Color('#3d3566');
 
 export function createCare(ctx) {
-  const { scene, dog, state, save, burst, hearts, walkDog, cxOf, roomIndex, goRoom, getMode, getCurrent, hemi, sun, camera, renderer } = ctx;
+  const { scene, dog, state, save, burst, hearts, walkDog, cxOf, roomIndex, goRoom, getMode, getCurrent, hemi, sun, camera, renderer, nav, focus } = ctx;
   const n = state.needs;
   const RK = roomIndex.cocina, RB = roomIndex.cuarto, RW = roomIndex.bano;
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  // punto relativo a Bizcocho, en las medidas de su modelo
+  const dogAt = (x, y, z) => dog.root.position.clone().add(V(x, y, z).multiplyScalar(DOG_SCALE));
   const place = (obj, ri, x, y, z) => { obj.position.set(cxOf(ri) + x, y, z); scene.add(obj); obj.traverse(o => { if (o.isMesh) { o.receiveShadow = true; if (o.castShadow !== false) o.castShadow = true; } }); return obj; };
 
   // ---------- Elementos de la casa ----------
@@ -35,6 +38,7 @@ export function createCare(ctx) {
   const shower = place(PROPS.shower(), RW, 2.2, 3.6, -3.92);
   const showerHead = V(cxOf(RW) + 2.2, 3.5, -3.38);
   const toilet = place(PROPS.toilet(), RW, -3.7, 0, -3.25);
+  nav.add(RW, tub, true); nav.add(RW, toilet, true);
   const pad = place(PROPS.pad(), RW, -3.2, 0, -1.2);
   const padSpot = new THREE.Mesh(new THREE.CircleGeometry(.3, 24), new THREE.MeshBasicMaterial({ color: '#ffe14d', transparent: true, opacity: 0 }));
   padSpot.rotation.x = -Math.PI / 2; padSpot.position.set(pad.position.x + .3, .04, pad.position.z + .1);
@@ -73,7 +77,7 @@ export function createCare(ctx) {
   pointer.scale.set(.8, .8, 1); pointer.visible = false; pointer.renderOrder = 10;
   scene.add(pointer);
   let pointerT = 0, pointerAt = null;
-  function pointAt(pos) { pointerAt = pos.clone(); pointerT = 8; pointer.visible = true; }
+  function pointAt(pos) { pointerAt = pos.clone(); pointerT = 8; focus(pos, 2.2); pointer.visible = true; }
 
   // Bocadillo con la necesidad más urgente
   const bubble = document.createElement('button');
@@ -110,7 +114,7 @@ export function createCare(ctx) {
     burst(bowl.position.clone().add(V(0, .3, 0)), 8);
     pointer.visible = false;
     act = { type: 'goto' };
-    walkDog(V(bowl.position.x, 0, bowl.position.z + .95), 4.5, () => {
+    walkDog(V(bowl.position.x, 0, bowl.position.z + .6), 4.5, () => {
       dog.faceLock = Math.PI;
       dog.setPose('eat', 3.4);
       act = { type: 'eat', kind, t: 0, tick: 0, bowl };
@@ -159,8 +163,8 @@ export function createCare(ctx) {
       n.pee = 0;
       if (act.onPad) {
         sfx.praise(); dog.happy(1.5);
-        burst(dog.root.position.clone().add(V(0, 1.5, 0)), 24, ['#ffd23f', '#ffffff', '#66d17a']);
-        hearts(dog.root.position.clone().add(V(0, 2, 0)));
+        burst(dogAt(0, 1.5, 0), 24, ['#ffd23f', '#ffffff', '#66d17a']);
+        hearts(dogAt(0, 2, 0));
       } else {
         sfx.oops(); dog.setPose('sit', 1.5);
         pointAt(act.puddle.g.position.clone().add(V(0, .9, 0)));
@@ -211,7 +215,7 @@ export function createCare(ctx) {
   }
 
   // ---------- Baño ----------
-  const tubSpot = () => V(tub.position.x, .38, tub.position.z - .1);
+  const tubSpot = () => V(tub.position.x, .62, tub.position.z - .1);
   function goBath() {
     interrupt();
     pointer.visible = false;
@@ -223,9 +227,9 @@ export function createCare(ctx) {
         dog.root.position.copy(tubSpot());
         dog.faceLock = 0;
         act = { type: 'bath', t: 0, scrub: 0, rinse: 0 };
-        bubbleBurst(dog.root.position.clone().add(V(0, .9, 0)), 10);
+        bubbleBurst(dogAt(0, .9, 0), 10);
         sfx.water();
-        pointAt(dog.root.position.clone().add(V(0, 2.5, 0)));
+        pointAt(dogAt(0, 2.5, 0));
       }, 300);
     });
   }
@@ -234,7 +238,7 @@ export function createCare(ctx) {
     act.scrub += .08 * amount;
     dog.setFoam(dog.foamAmt + .1 * amount);
     n.dirt = Math.max(0, n.dirt - .04 * amount);
-    bubbleBurst(dog.root.position.clone().add(V(0, 1.1, .2)), 3);
+    bubbleBurst(dogAt(0, 1.1, .2), 3);
     sfx.squeak();
     if (act.scrub > .6 && !act.pointedShower) { act.pointedShower = true; pointAt(showerHead.clone().add(V(0, .6, .3))); }
     return true;
@@ -254,8 +258,8 @@ export function createCare(ctx) {
     if (clean) { n.dirt = 0; sfx.praise(); }
     finish();
     dog.setPose('shake', 1.4);
-    for (let i = 0; i < 40; i++) drop(dog.root.position.clone().add(V(0, 1, 0)), V(rand(-3, 3), rand(.5, 2.5), rand(-3, 3)), '#7cc8ff', .1, 1, 9);
-    setTimeout(() => { dog.happy(1); hearts(dog.root.position.clone().add(V(0, 2, 0))); }, 1300);
+    for (let i = 0; i < 40; i++) drop(dogAt(0, 1, 0), V(rand(-3, 3), rand(.5, 2.5), rand(-3, 3)), '#7cc8ff', .1, 1, 9);
+    setTimeout(() => { dog.happy(1); hearts(dogAt(0, 2, 0)); }, 1300);
   }
   function stepBath(dt) {
     act.t += dt;
@@ -263,7 +267,7 @@ export function createCare(ctx) {
     if (act.rinse > 0) {
       act.rinse -= dt;
       for (let i = 0; i < 4; i++) {
-        const target = dog.root.position.clone().add(V(rand(-.5, .5), 1.2, rand(-.4, .4)));
+        const target = dogAt(rand(-.5, .5), 1.2, rand(-.4, .4));
         const v = target.sub(showerHead).multiplyScalar(1 / .5);
         drop(showerHead.clone().add(V(rand(-.15, .15), 0, rand(-.1, .1))), v, '#7cc8ff', .09, .55, 2);
       }
@@ -328,9 +332,9 @@ export function createCare(ctx) {
       if (act.repath <= 0 && act.t > .35) {
         act.repath = .25;
         const bp = ball.position;
-        dog.goTo([V(bp.x, 0, bp.z)], 5.5);
+        walkDog(V(bp.x, 0, bp.z), 5.5);
       }
-      const mouth = dog.root.localToWorld(V(0, 0, .75));
+      const mouth = dog.root.localToWorld(V(0, 0, .9));
       mouth.y = 0;
       tmp.set(ball.position.x, 0, ball.position.z);
       if (act.t > .5 && tmp.distanceTo(mouth) < .75 && ball.position.y < .9 && ballS.vel.length() < 4) {
@@ -347,7 +351,7 @@ export function createCare(ctx) {
             dog.happy(1.3); sfx.bark();
             n.fun = Math.max(0, n.fun - .4);
             n.dirt = Math.min(1, n.dirt + .05);
-            burst(dog.root.position.clone().add(V(0, 1.6, 0)), 12);
+            burst(dogAt(0, 1.6, 0), 12);
             finish();
           }, 350);
         });
@@ -365,7 +369,7 @@ export function createCare(ctx) {
     rubAcc += dist; rubTotal += dist;
     while (rubAcc > 55) {
       rubAcc -= 55;
-      const h = dog.root.position.clone().add(V(rand(-.4, .4), 1.6, rand(-.2, .3)));
+      const h = dogAt(rand(-.4, .4), 1.6, rand(-.2, .3));
       drop(h, V(0, 1.2, 0), '#ffffff', .3, 1, -.5, ctx.heartTex);
       sfx.giggle();
       n.fun = Math.max(0, n.fun - .02);
@@ -375,7 +379,7 @@ export function createCare(ctx) {
       dog.setPose('side', 3.2);
       dog.happyT = 3;
       sfx.giggle(); setTimeout(sfx.giggle, 250);
-      hearts(dog.root.position.clone().add(V(0, 1.4, 0)));
+      hearts(dogAt(0, 1.4, 0));
     }
   }
   function rubEnd() { rubAcc = 0; rubTotal = Math.min(rubTotal, 300); }
@@ -412,7 +416,7 @@ export function createCare(ctx) {
     if (ri === RW) {
       list.push({ c: pad.position.clone().add(V(0, .1, 0)), r: .8, tap: peeOnPad });
       list.push({ c: showerHead.clone(), r: .6, tap: rinse });
-      list.push({ c: tub.position.clone().add(V(0, .7, .2)), r: 1.3, tap: () => { if (act && act.type === 'bath') scrub(2); else goBath(); } });
+      list.push({ c: tub.position.clone().add(V(0, .6, .2)), r: .95, tap: () => { if (act && act.type === 'bath') scrub(2); else goBath(); } });
       list.push({ c: toilet.position.clone().add(V(0, .7, 0)), r: .7, tap: () => { sfx.flush(); for (let i = 0; i < 14; i++) burst(toilet.position.clone().add(V(0, .7, .1)), 1, ['#7cc8ff', '#ffffff']); } });
     }
     puddles.filter(p => p.room === ri && !p.cleaning).forEach(p => list.push({ c: p.g.position.clone().add(V(0, .1, 0)), r: .75, tap: () => cleanPuddle(p) }));
@@ -453,7 +457,7 @@ export function createCare(ctx) {
           n[act.kind] = 0;
           n.pee = Math.min(1, n.pee + (act.kind === 'water' ? .35 : .15));
           dog.happy(1.2); sfx.bark();
-          hearts(dog.root.position.clone().add(V(0, 1.8, 0)));
+          hearts(dogAt(0, 1.8, 0));
           finish();
         }
       } else if (act.type === 'pee') stepPee(dt);
@@ -504,10 +508,10 @@ export function createCare(ctx) {
     if (mode === 'room' && !act) for (const k in NEEDS) if (n[k] >= topV) { topV = n[k]; top = k; }
     if (top) {
       if (bubbleNeed !== top) { bubbleNeed = top; bubble.textContent = NEEDS[top].icon; }
-      v.copy(dog.root.position).add(V(0, 2.75, 0)).project(camera);
+      v.copy(dog.root.position).add(V(0, 2.3 * DOG_SCALE, 0)).project(camera);
       const r = renderer.domElement.getBoundingClientRect();
-      bubble.style.left = ((v.x + 1) / 2 * r.width) + 'px';
-      bubble.style.top = ((1 - v.y) / 2 * r.height) + 'px';
+      bubble.style.left = Math.max(50, Math.min(r.width - 50, (v.x + 1) / 2 * r.width)) + 'px';
+      bubble.style.top = Math.max(r.height * .3, Math.min(r.height - 20, (1 - v.y) / 2 * r.height)) + 'px';
       bubble.hidden = false;
     } else { bubble.hidden = true; bubbleNeed = null; }
   }
