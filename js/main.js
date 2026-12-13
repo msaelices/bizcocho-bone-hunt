@@ -9,6 +9,7 @@ import { sfx, audio, setMuted } from './audio.js';
 import { createCare, DEFAULT_NEEDS } from './care.js';
 import { createMischief } from './mischief.js';
 import { createParrot } from './parrot.js';
+import { createTasks } from './tasks.js';
 import { createGarden } from './garden.js';
 import { createBadges, validBadges } from './badges.js';
 
@@ -558,7 +559,7 @@ function stepErrands(dt) {
   }
   // otra cosa le ha cambiado el camino (un hueso, la comida...): lo retoma después
   if (errand && dog.path !== errand.path) { errands.unshift(errand.t); errand = null; }
-  if (errand || care.busy() || mischief.busy() || garden.busy() || dog.jumpT > 0) return;
+  if (errand || care.busy() || mischief.busy() || busyHere() || dog.jumpT > 0) return;
   if (!errands.length) {
     if (!sniff || sniff.state === 'fly') return;
     if (sniff.state === 'down' && sniff.g.position.z > dog.root.position.z + .5) {
@@ -583,7 +584,7 @@ let asideT = 0;
 const ASIDE = [0, .8, 1.6].flatMap(z => [0, .9, -.9, 1.5, -1.5, 2.2, -2.2].map(x => [x, z])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
 function stepAside(dt) {
   if (mode !== 'room' || errand || errands.length || dog.path.length || rubbing || drag || dog.jumpT > 0 || dog.pose !== 'stand'
-    || care.busy() || mischief.busy() || garden.busy() || mischief.momHere()) { asideT = 0; return; }
+    || care.busy() || mischief.busy() || busyHere() || mischief.momHere()) { asideT = 0; return; }
   if ((asideT += dt) < .6) return;
   asideT = -1.5;
   const spots = [...bones.filter(b => b.room === current).map(b => b.holder.position),
@@ -614,7 +615,8 @@ function petDog() {
 }
 
 // ---------- Cámara ----------
-let care = null, mischief = null, badges = null, garden = null;
+let care = null, mischief = null, badges = null, garden = null, tasks = null;
+const busyHere = () => tasks.busy() || garden.busy();
 function emit(on, arg) { if (badges) badges.emit(on, arg); }
 let current = 0;
 let mode = 'intro'; // intro | room | wardrobe | win
@@ -783,9 +785,10 @@ mischief = createMischief({
   getMode: () => mode, getCurrent: () => current, showRoom, tidyRoom: (i) => { tidy(i); garden.tidy(i); }, emit,
 });
 
+tasks = createTasks({ dog, walkDog, care, mischief });
 garden = createGarden({
   scene, dog, nav, cxOf, SALON, GARDEN, walkDog, burst, state, save, emit, care, mischief, showRoom, dogRoom, pointAt: care.pointAt,
-  getRoom: () => current, talk: (text) => badges.talk(text),
+  getRoom: () => current, talk: (text) => badges.talk(text), tasks,
 });
 
 const parrot = createParrot({ scene, nav, cxOf, rooms: ROOMS, dog });
@@ -829,7 +832,7 @@ function leaveForWalk() {
   if (act && act.type === 'pee') return false;
   clearErrands(); focusT = 0;
   if (mischief.busy()) mischief.stop();
-  garden.stop();
+  tasks.stop();
   if (act) care.interrupt();
   return true;
 }
@@ -982,6 +985,7 @@ function loop() {
   care.update(dt);
   mischief.update(dt);
   garden.update(dt);
+  tasks.update(dt);
   parrot.goTo(Math.max(0, current)); parrot.update(dt);
   badges.update(dt);
   stepRun(dt);
@@ -991,7 +995,7 @@ function loop() {
   if (mode === 'room') {
     idleT += dt; wanderT += dt;
     if (idleT > 12) { idleT = 0; hint(); }
-    if (care.busy() || mischief.busy() || garden.busy() || mischief.momHere() || errand || errands.length) wanderT = 0;
+    if (care.busy() || mischief.busy() || busyHere() || mischief.momHere() || errand || errands.length) wanderT = 0;
     if (wanderT > 7 && !dog.path.length) {
       wanderT = 0;
       if (Math.random() < .6) walkDog(dog.root.position.clone().add(new THREE.Vector3(rand(-1.6, 1.6), 0, rand(-1.2, 1.2))), 1.6);

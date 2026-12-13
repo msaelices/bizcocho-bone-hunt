@@ -87,7 +87,8 @@ function buildScenery(scene, nav, ri, cx) {
 }
 
 export function createGarden(ctx) {
-  const { scene, dog, nav, cxOf, SALON, GARDEN, walkDog, burst, state, save, emit, care, mischief, pointAt, showRoom, dogRoom, getRoom, talk } = ctx;
+  const { scene, dog, nav, cxOf, SALON, GARDEN, walkDog, burst, state, save, emit, care, mischief, pointAt, showRoom, dogRoom, getRoom, talk, tasks } = ctx;
+  const { go, wait, stop } = tasks;
   const gx = cxOf(GARDEN), sx = cxOf(SALON);
   buildScenery(scene, nav, GARDEN, gx);
 
@@ -212,20 +213,7 @@ export function createGarden(ctx) {
     });
   }
 
-  // ---------- Lo que está haciendo Bizcocho ----------
-  let path = null;    // de camino a algo del jardín, la puerta o la bola
-  const waits = [];
-  function wait(t, f) { waits.push({ t, f }); }
-  function go(p, then) {
-    stop();
-    walkDog(p, 5, () => { path = null; then(); });
-    path = dog.path;
-  }
-  function stop() { path = null; if (waits.length) { waits.length = 0; dog.faceLock = null; } }
-
   function update(dt) {
-    if (path && dog.path !== path) path = null; // le han mandado a otro sitio
-    for (const w of [...waits]) if ((w.t -= dt) <= 0 && waits.includes(w)) { waits.splice(waits.indexOf(w), 1); w.f(); }
     stepBall(dt);
   }
 
@@ -244,8 +232,8 @@ export function createGarden(ctx) {
   }
 
   return {
-    update, pickables, stop, isOpen, mend, doorSpot, hintSpot,
-    busy: () => !!path || waits.length > 0 || !!fly,
+    update, pickables, isOpen, mend, doorSpot, hintSpot,
+    busy: () => !!fly,
     holding: () => held,
     throwAt,
     digSpot: () => (digs.find(d => !d.done) || digs[0]).at.clone().add(V(0, .6, 0)),
